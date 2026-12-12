@@ -1,6 +1,6 @@
 # #0020 — Compile prompts from Markdown and add a prompt eval harness
 
-- Branch: `jv.prompt-evals` · Merged: not yet · Commits: a77be32, 404fd15
+- Branch: `jv.prompt-evals` · Merged: not yet · Commits: a431ca0, d049e0d
 
 ## Why
 Prompts were Swift string literals. The coding prompt was also kept in `dictation_cleanup_prompt.md`
@@ -55,6 +55,9 @@ that a prompt turns their input into the output they want.
   the same on-device model, so it's noisy.
 - **JSONL cases,** at the user's choice (Markdown cases were also offered).
 - The tools version bump to 6.1 is needed for `Target.directoryURL` in the plugin.
+- **Rebased onto #19.** #19 removed `soundsLike` from the dictionary-entry prompt while this
+  branch had moved that text into `Prompts/dictionary-entry.md`, so git only flagged the Swift
+  file. #19's new text was ported into the Markdown file and its hash pin updated.
 
 ## Tests
 - `PromptCodegenTests`: identifiers, trailing newline and CRLF handling, delimiter choice,
@@ -67,8 +70,17 @@ that a prompt turns their input into the output they want.
   with the real dictionary gave 9/10. The miss was `empty-noise`: for `um uh` the model returns
   "```" instead of an empty string. A weak draft prompt scored 1/10, and `--threshold 0.8` exited 1.
 
+- After the rebase onto #19 (2026-12-12): `make test`, `make eval-test` (43) and `make build`
+  pass. `make eval SUITE=coding ARGS="--judge --runs 5"` gave 41/50, with `empty-noise` failing
+  5/5 and `literal-comma` 4/5. `literal-comma` passed in the earlier single run although the
+  model was given the same input. Why the model's output differs now is not known.
+
 ## Follow-ups / known gaps
-- The coding prompt returns "```" for pure-noise input (found by the evals; prompt not changed here).
+- Deterministic cleanup turns a literal "comma" into "," ("replace every comma" reaches the model
+  as "replace every, "). This is `VoiceCommands` behaviour that predates this PR, and the model
+  doesn't reliably restore the word.
+- The coding prompt returns "```" for pure-noise input in the harness. The `empty-noise` case
+  skips cleanup; in the app, cleanup would normally empty `um uh` before the model sees it.
 - Evals always format. They ignore the app's minimum-word skip and treat language as auto-detected.
 - Only the on-device model is evaluated. Groq and OpenRouter could be added behind `--provider`.
 - The seed cases are few, and half of the coding cases are copies of the prompt's own examples.
