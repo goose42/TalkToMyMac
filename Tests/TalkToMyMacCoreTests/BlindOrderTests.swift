@@ -20,4 +20,18 @@ final class BlindOrderTests: XCTestCase {
         XCTAssertNotEqual(ids.map { BlindOrder.showsAFirst(recordingID: $0, seed: 1) },
                           ids.map { BlindOrder.showsAFirst(recordingID: $0, seed: 2) })
     }
+
+    func testPreviewFollowsTheShuffledOrder() {
+        let ids = (0..<64).map(String.init)
+        let previews = ids.map { BlindOrder.preview(a: "A", b: "B", recordingID: $0, seed: 3) }
+        XCTAssertEqual(previews, ids.map { BlindOrder.showsAFirst(recordingID: $0, seed: 3) ? "A" : "B" })
+        XCTAssertEqual(Set(previews), ["A", "B"])
+    }
+
+    func testPreviewFallsBackWhenTheFirstModelHeardNothing() {
+        for id in (0..<16).map(String.init) {
+            XCTAssertEqual(BlindOrder.preview(a: "", b: "B", recordingID: id, seed: 3), "B")
+            XCTAssertEqual(BlindOrder.preview(a: "A", b: "", recordingID: id, seed: 3), "A")
+        }
+    }
 }

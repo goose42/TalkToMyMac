@@ -272,11 +272,10 @@ private struct ComparisonReviewView: View {
         !hidesNames || BlindOrder.showsAFirst(recordingID: id, seed: run.seed)
     }
 
-    /// The transcript shown first. Always using the same model's would give away which is which.
     private func preview(_ id: String) -> String {
         let a = data.outputsA[id]?.text ?? "", b = data.outputsB[id]?.text ?? ""
-        let (first, second) = showsAFirst(id) ? (a, b) : (b, a)
-        return first.isEmpty ? second : first
+        guard hidesNames else { return a.isEmpty ? b : a }
+        return BlindOrder.preview(a: a, b: b, recordingID: id, seed: run.seed)
     }
 
     private func title(first: Bool, aFirst: Bool, showsNames: Bool) -> String {
