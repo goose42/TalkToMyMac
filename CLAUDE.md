@@ -23,6 +23,9 @@ macOS menu-bar dictation app (Swift 6, SwiftPM, macOS 26+). Speech is transcribe
 - `Sources/TalkToMyMacCore` — pure logic, no UI dependencies. **The app's only tested target**
   (`Tests/TalkToMyMacCoreTests`), so put testable logic here and keep the app target thin.
 - `Sources/TalkToMyMac` — AppKit/SwiftUI app executable (views, audio, hotkeys, providers).
+- `Sources/Transcriber` — `ttm-transcriber`, a helper that runs one downloaded speech model in its
+  own process for the Compare Models window, so its memory and CPU are measured apart from the
+  app's. Talks JSON lines (`TranscriberMessage` in Core); `make build` puts it in `Contents/Helpers`.
 - `Sources/TalkToMyMacCore/Prompts` — built-in prompts as Markdown, compiled into `PromptLibrary`
   by `Plugins/PromptCompilerPlugin` (codegen in `Sources/PromptCodegen`, tested in
   `Tests/PromptCodegenTests`). Edit the `.md`, not Swift; see its README.

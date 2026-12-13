@@ -381,6 +381,32 @@ final class TranscriptionStore {
         )
     }
 
+    /// Every dictation whose raw transcript and recording both still exist, for comparing models.
+    func replayableRecordings() -> [ComparisonRecording] {
+        guard let db = db else { return [] }
+
+        let sql = """
+            SELECT r.id, r.timestamp, r.text, m.audio_seconds, m.transcription_model
+            FROM raw_transcriptions r JOIN transcription_metrics m ON m.id = r.id;
+            """
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+            print("[TranscriptionStore] Prepare recordings select failed: \(errorMessage)")
+            return []
+        }
+        defer { sqlite3_finalize(stmt) }
+
+        var results: [ComparisonRecording] = []
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            guard let id = Self.text(stmt, 0), AudioCapture.recordingURL(id: id) != nil else { continue }
+            results.append(ComparisonRecording(
+                id: id, timestamp: Date(timeIntervalSince1970: sqlite3_column_double(stmt, 1)),
+                audioSeconds: sqlite3_column_double(stmt, 3), savedText: Self.text(stmt, 2) ?? "",
+                savedModelID: Self.text(stmt, 4)))
+        }
+        return results
+    }
+
     /// Metrics rows recorded at or after `since` (all of them if nil), oldest first.
     func metrics(since: Date? = nil) -> [DictationMetrics] {
         guard let db = db else { return [] }

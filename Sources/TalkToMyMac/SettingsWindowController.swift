@@ -7,7 +7,7 @@ import TalkToMyMacCore
 ///
 /// While the window is open the app switches to the `.regular` activation policy, so it gets a
 /// Dock icon and a Cmd-Tab entry. As a menu-bar-only (`.accessory`) app, clicking another app
-/// buries the window with no way back to it. Closing the window restores `.accessory`.
+/// buries the window with no way back to it. Closing the last window restores `.accessory`.
 @available(macOS 26.0, *)
 @MainActor
 final class SettingsWindowController: NSObject, NSWindowDelegate {
@@ -23,6 +23,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let transcriptionStore: TranscriptionStore
     private let floatingIndicator: FloatingIndicatorController
     private let dictionaryEditor: DictionaryEditor
+    private let comparison: ModelComparisonWindowController
 
     init(speechService: SpeechTranscriptionService, parakeetService: ParakeetTranscriptionService,
          transcriptionRouter: TranscriptionRouter,
@@ -40,6 +41,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         self.shortcuts = shortcuts
         self.transcriptionStore = transcriptionStore
         self.floatingIndicator = floatingIndicator
+        self.comparison = ModelComparisonWindowController(
+            speechService: speechService, settings: settings, transcriptionStore: transcriptionStore,
+            isDictating: { floatingIndicator.model.phase != .idle })
         self.dictionaryEditor = DictionaryEditor(
             entries: settings.dictionaryEntries,
             generator: FoundationModelEntryGenerator()
@@ -48,8 +52,17 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         }
     }
 
+    /// Brings back whichever window the Dock icon stands for; Settings if both are open.
+    func reopen() {
+        if window?.isVisible != true, window?.isMiniaturized != true, comparison.isOpen {
+            comparison.showWindow()
+        } else {
+            showWindow()
+        }
+    }
+
     func showWindow() {
-        NSApp.setActivationPolicy(.regular)
+        DockPresence.windowOpened(self)
 
         if let window {
             window.makeKeyAndOrderFront(nil)
@@ -63,7 +76,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             groqFormatter: groqFormatter, openRouterFormatter: openRouterFormatter,
             settings: settings, shortcuts: shortcuts,
             transcriptionStore: transcriptionStore, floatingIndicator: floatingIndicator,
-            dictionaryEditor: dictionaryEditor
+            dictionaryEditor: dictionaryEditor, comparison: comparison
         )
         let controller = NSHostingController(rootView: root)
         controller.sizingOptions = []
@@ -87,7 +100,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        NSApp.setActivationPolicy(.accessory)
+        DockPresence.windowClosed(self)
     }
 
     private static let contentSize = NSSize(width: 980, height: 760)
@@ -109,6 +122,7 @@ private struct SettingsRootView: View {
     let transcriptionStore: TranscriptionStore
     let floatingIndicator: FloatingIndicatorController
     let dictionaryEditor: DictionaryEditor
+    let comparison: ModelComparisonWindowController
 
     @State private var selection: SettingsPane? = .general
 
@@ -141,13 +155,14 @@ private struct SettingsRootView: View {
             FormattingView(formatter: formatter, settings: settings)
         case .models:
             ModelsView(groqFormatter: groqFormatter, openRouterFormatter: openRouterFormatter,
-                       parakeetService: parakeetService, settings: settings)
+                       parakeetService: parakeetService, settings: settings,
+                       onCompare: comparison.showWindow)
         case .transcriptions:
             TranscriptionsView(store: transcriptionStore)
         case .instrumentation:
             InstrumentationView(store: transcriptionStore, settings: settings)
         case .storage:
-            StorageView(store: transcriptionStore)
+            StorageView(store: transcriptionStore, comparisons: comparison)
         }
     }
 }
