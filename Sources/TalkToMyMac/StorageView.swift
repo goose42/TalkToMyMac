@@ -32,6 +32,11 @@ struct StorageView: View {
             case .model(let model):   return model.id
             }
         }
+
+        var actionTitle: String {
+            if case .model = self { return "Delete" }
+            return "Purge"
+        }
     }
 
     var body: some View {
@@ -50,7 +55,7 @@ struct StorageView: View {
             isPresented: Binding(get: { pendingPurge != nil }, set: { if !$0 { pendingPurge = nil } }),
             presenting: pendingPurge
         ) { purge in
-            Button("Purge", role: .destructive) { perform(purge) }
+            Button(purge.actionTitle, role: .destructive) { perform(purge) }
         } message: { _ in
             Text("This can't be undone.")
         }
