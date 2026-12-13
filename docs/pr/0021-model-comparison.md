@@ -1,6 +1,6 @@
 # #0021 — Compare speech models on your own recordings
 
-- Branch: `jv.model-comparison` · Merged: not yet · Commits: 398442b
+- Branch: `jv.model-comparison` · Merged: not yet · Commits: 398442b, 84a4314, 833fb26
 
 ## Why
 Dictation uses Parakeet v3 or Apple Speech, and there was no way to tell whether another model would
@@ -52,7 +52,7 @@ see where the transcripts differ, judge which is right, and compare memory, CPU 
   `Group`, so without it the data never loads and the page stays blank.
 
 ## Tests
-- New Core tests for each type above. `swift test`: 509 pass.
+- New Core tests for each type above. `swift test`: 511 pass.
 - By hand, through the real runner and helper on real recordings, using a throwaway harness:
   v3 vs Apple (48 recordings); v3 vs Ultra (193) twice, with 0 of 386 transcripts changed between
   runs; stop and resume; dictating mid-run; helper killed mid-run; cancelled and full Ultra
@@ -60,10 +60,16 @@ see where the transcripts differ, judge which is right, and compare memory, CPU 
 - Baseline: v3 re-run differs from its saved transcripts by about 1.5% of words, ignoring case and
   punctuation. Differences near that size mean little.
 - CPU time matches `ps`. `make build` output passes `codesign --verify --deep --strict`.
+  The signed helper, copied out of the build folder with FluidAudio's resource bundle hidden, loads
+  and runs v3 and Ultra.
 
 ## Follow-ups / known gaps
 - The window was only rendered offscreen. Clicking through it in the installed app, keyboard
   shortcuts, playback, the Dock behaviour and deleting from Storage are untested.
+- In the offscreen renders the selected Review tab had no visible label. Probably a rendering
+  artifact; check it in the app.
+- Load time is several seconds (up to 13 s seen) the first time macOS prepares a model and about 0.1 s
+  afterwards, so compare it only between repeat runs.
 - Parakeet v2 was not downloaded or run.
 - No warning when a model needs more memory than is free; all current models are under 1 GB.
 - Next: Whisper, Qwen3-ASR, Cohere Transcribe, Parakeet RNNT and Granite Speech. They need an MLX
