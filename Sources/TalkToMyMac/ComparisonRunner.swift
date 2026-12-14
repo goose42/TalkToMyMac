@@ -131,7 +131,7 @@ final class ComparisonRunner {
         switch model.runtime {
         case .appleSpeech:
             return try await AppleComparisonTranscriber(dictationService: speechService, language: language)
-        case .fluidAudio:
+        case .fluidAudio, .mlx:
             return try await HelperComparisonTranscriber(model: model)
         }
     }
@@ -167,7 +167,7 @@ private struct HelperComparisonTranscriber: ComparisonTranscribing {
 
     init(model: ComparisonModel) async throws {
         guard let directory = ComparisonModelLibrary.directory(of: model) else { throw ComparisonError.unknownModel }
-        helper = try TranscriberHelper()
+        helper = try TranscriberHelper(for: model)
         do {
             loadSeconds = try await helper.load(model, from: directory)
         } catch {

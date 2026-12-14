@@ -1,4 +1,4 @@
-.PHONY: all build clean run test eval eval-test setup-signing install uninstall check-deps
+.PHONY: all build transcriber-mlx clean run test eval eval-test setup-signing install uninstall check-deps
 
 APP_NAME = TalkToMyMac
 APP_BUNDLE = build/$(APP_NAME).app
@@ -8,6 +8,11 @@ SWIFT_BUILD_DIR = .build/release
 SWIFT_BINARY = $(SWIFT_BUILD_DIR)/$(APP_NAME)
 # Runs models for the Compare Models window in a process of their own.
 HELPER = ttm-transcriber
+# The same for MLX models. Optional: only `make transcriber-mlx` builds it, since it needs Xcode's
+# Metal toolchain. A bundle of its own, so its GPU code sits where MLX looks for it.
+MLX_HELPER = ttm-transcriber-mlx
+MLX_PRODUCTS = transcriber-mlx/.build/xcode/Build/Products/Release
+MLX_APP = build/$(MLX_HELPER).app
 CODESIGN_IDENTIFIER = com.talktomymac.dictate
 ICON_SOURCE = Resources/AppIcon.png
 ICON_ICNS = build/AppIcon.icns
@@ -33,6 +38,14 @@ build: $(ICON_ICNS)
 	@cp $(ICON_ICNS) $(APP_BUNDLE)/Contents/Resources/AppIcon.icns
 	@cp $(SWIFT_BINARY) $(APP_BUNDLE)/Contents/MacOS/$(APP_NAME)
 	@cp $(SWIFT_BUILD_DIR)/$(HELPER) $(APP_BUNDLE)/Contents/Helpers/$(HELPER)
+	@rm -rf $(APP_BUNDLE)/Contents/Helpers/$(MLX_HELPER).app
+	@if [ -d $(MLX_APP) ]; then \
+		ditto $(MLX_APP) $(APP_BUNDLE)/Contents/Helpers/$(MLX_HELPER).app; \
+		codesign --force --sign $(or $(strip $(SIGN_ID)),-) --identifier $(CODESIGN_IDENTIFIER).transcriber-mlx \
+			$(APP_BUNDLE)/Contents/Helpers/$(MLX_HELPER).app; \
+	else \
+		echo "Without Whisper, Qwen3-ASR and the other MLX models in Compare Models. To add them, run 'make transcriber-mlx' first."; \
+	fi
 ifeq ($(strip $(SIGN_ID)),)
 	@echo "⚠️  No \"TalkToMyMac Dev\" signing identity found — falling back to ad-hoc signing."
 	@echo "   Permissions (Microphone, Accessibility) will be revoked on every rebuild."
@@ -45,6 +58,21 @@ else
 	@codesign --force --sign $(SIGN_ID) --identifier $(CODESIGN_IDENTIFIER) $(APP_BUNDLE)
 endif
 	@echo "Built $(APP_BUNDLE)"
+
+# The helper for the Compare Models window's MLX models. Run it once, and again when
+# `transcriber-mlx/` or `Sources/TranscriberLoop` changes; `make build` then includes it.
+transcriber-mlx:
+	@xcrun metal --version >/dev/null 2>&1 || { \
+		echo "Xcode's Metal toolchain is missing. Install it with: xcodebuild -downloadComponent MetalToolchain"; exit 1; }
+	cd transcriber-mlx && xcodebuild build -quiet -scheme TranscriberMLX -configuration Release \
+		-destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode \
+		-skipPackagePluginValidation -skipMacroValidation
+	@rm -rf $(MLX_APP)
+	@mkdir -p $(MLX_APP)/Contents/MacOS $(MLX_APP)/Contents/Resources
+	@cp transcriber-mlx/Info.plist $(MLX_APP)/Contents/Info.plist
+	@cp $(MLX_PRODUCTS)/$(MLX_HELPER) $(MLX_APP)/Contents/MacOS/$(MLX_HELPER)
+	@cp -R $(MLX_PRODUCTS)/*.bundle $(MLX_APP)/Contents/Resources/
+	@echo "Built $(MLX_APP). Run 'make build', 'make run' or 'make install' to include it."
 
 # A real file target, so the .icns is only rebuilt when the master PNG changes.
 # To change the artwork, edit scripts/generate-icon.swift and re-run it, or drop in any
@@ -121,4 +149,4 @@ eval-test:
 
 clean:
 	rm -rf build/
-	rm -rf .build/
+	rm -rf .build/ transcriber-mlx/.build/

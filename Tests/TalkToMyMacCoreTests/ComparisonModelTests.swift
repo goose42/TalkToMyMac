@@ -32,4 +32,32 @@ final class ComparisonModelTests: XCTestCase {
             XCTAssertNotEqual(ComparisonModel.defaultOpponent(for: model), model)
         }
     }
+
+    func testMLXModelsArePinnedToOneRevision() {
+        let models = ComparisonModel.all.filter { $0.runtime == .mlx }
+        XCTAssertEqual(models.count, 7)
+        for model in models {
+            // A branch name would let the files change between two comparisons.
+            XCTAssertNotNil(model.source?.revision.wholeMatch(of: /[0-9a-f]{40}/), model.id)
+            XCTAssertTrue(model.requiredFiles.contains("config.json"), model.id)
+            XCTAssertTrue(model.requiredFiles.contains("model.safetensors"), model.id)
+        }
+        XCTAssertEqual(Set(models.map(\.folderName)).count, models.count)
+    }
+
+    /// Cohere's model has no language detection: without one it assumes English.
+    func testOnlyCohereNeedsALanguage() {
+        XCTAssertEqual(ComparisonModel.all.filter(\.needsLanguage), [.cohereTranscribe])
+    }
+
+    func testWarnsOnlyWhenAModelWouldTakeMostOfTheMemory() {
+        let gigabyte: Int64 = 1 << 30
+        XCTAssertTrue(ComparisonModel.graniteSpeech.isHeavy(forMemory: 16 * gigabyte))
+        XCTAssertFalse(ComparisonModel.graniteSpeech.isHeavy(forMemory: 48 * gigabyte))
+        XCTAssertFalse(ComparisonModel.whisperLargeV3Turbo.isHeavy(forMemory: 8 * gigabyte))
+        XCTAssertFalse(ComparisonModel.apple.isHeavy(forMemory: 8 * gigabyte))
+        for model in ComparisonModel.all where model.runtime == .mlx {
+            XCTAssertNotNil(model.memoryBytes, model.id)
+        }
+    }
 }

@@ -151,7 +151,8 @@ struct StorageView: View {
     /// Models downloaded only for comparing. The dictation model is managed on the Models tab.
     private var downloadedModels: [ComparisonModel] {
         ComparisonModel.all.filter {
-            ComparisonModelLibrary.isDeletable($0) && comparisons.library.state(of: $0) == .ready
+            ComparisonModelLibrary.isDeletable($0) && [.ready, .unavailable].contains(comparisons.library.state(of: $0))
+                && ComparisonModelLibrary.isOnDisk($0)
         }
     }
 

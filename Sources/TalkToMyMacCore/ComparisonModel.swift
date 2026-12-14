@@ -8,6 +8,15 @@ public struct ComparisonModel: Identifiable, Hashable, Sendable {
         case appleSpeech
         /// A Core ML model, through FluidAudio in the `ttm-transcriber` helper.
         case fluidAudio
+        /// An MLX model on the GPU, in the `ttm-transcriber-mlx` helper, which needs Xcode to build.
+        case mlx
+    }
+
+    /// Where a model's files come from on Hugging Face.
+    public struct Source: Hashable, Sendable {
+        public let repo: String
+        /// A commit, so every download of a model is the same.
+        public let revision: String
     }
 
     /// Stable identifier, saved with every comparison. A model dictation can also use has the
@@ -22,6 +31,18 @@ public struct ComparisonModel: Identifiable, Hashable, Sendable {
     /// Approximate size of the download.
     public let downloadBytes: Int64?
     public let languages: String
+    /// Where to download it from; nil if FluidAudio or macOS decides.
+    public let source: Source?
+    /// Whether it must be told the language, because it can't detect it.
+    public let needsLanguage: Bool
+    /// Roughly the most memory it uses, measured on recordings of up to two minutes; nil if it's
+    /// too little to matter.
+    public let memoryBytes: Int64?
+
+    /// Whether the model would take over half of a Mac's memory, and so could slow everything down.
+    public func isHeavy(forMemory physicalBytes: Int64) -> Bool {
+        memoryBytes.map { $0 > physicalBytes / 2 } ?? false
+    }
 
     public static let apple = ComparisonModel(
         id: TranscriptionEngine.appleOnDevice.modelID, name: TranscriptionEngine.appleOnDevice.displayName,
@@ -40,7 +61,48 @@ public struct ComparisonModel: Identifiable, Hashable, Sendable {
         id: "parakeet-tdt-0.6b-v2", name: "Parakeet TDT 0.6B v2",
         folder: "parakeet-tdt-0.6b-v2", joint: "JointDecision.mlmodelc", megabytes: 465, languages: "English only")
 
-    public static let all: [ComparisonModel] = [apple, parakeetV3, parakeetUltra, parakeetV2]
+    public static let whisperLargeV2 = whisper(
+        id: "whisper-large-v2", name: "Whisper Large v2", repo: "mlx-community/whisper-large-v2-asr-fp16",
+        revision: "e3349bbf90c4aefba4ba02e20d5e07d00ca2dead", megabytes: 3_090, memoryMegabytes: 4_100)
+
+    public static let whisperLargeV3 = whisper(
+        id: "whisper-large-v3", name: "Whisper Large v3", repo: "mlx-community/whisper-large-v3-asr-fp16",
+        revision: "f4b9d561e7f1a5c0587726ff7ff03da2cc80fcf9", megabytes: 3_090, memoryMegabytes: 4_100)
+
+    public static let whisperLargeV3Turbo = whisper(
+        id: "whisper-large-v3-turbo", name: "Whisper Large v3 Turbo", repo: "mlx-community/whisper-large-v3-turbo-asr-fp16",
+        revision: "624c19c9af5603fa73b83bce14d4aeea96156d18", megabytes: 1_620, memoryMegabytes: 2_500)
+
+    public static let qwen3ASR = mlx(
+        id: "qwen3-asr-1.7b", name: "Qwen3-ASR 1.7B", repo: "mlx-community/Qwen3-ASR-1.7B-bf16",
+        revision: "e1f6c266914abc5a46e8756e02580f834a6cf8a7",
+        files: ["chat_template.json", "generation_config.json", "merges.txt", "preprocessor_config.json",
+                "tokenizer_config.json", "vocab.json"],
+        megabytes: 4_080, memoryMegabytes: 5_300, languages: "30 languages")
+
+    public static let cohereTranscribe = mlx(
+        id: "cohere-transcribe-03-2026", name: "Cohere Transcribe", repo: "beshkenadze/cohere-transcribe-03-2026-mlx-fp16",
+        revision: "06bbe0d853a93cbbf7c1f40cffccd4c5481459ef",
+        files: ["preprocessor_config.json", "special_tokens_map.json", "tokenizer.model", "tokenizer_config.json"],
+        megabytes: 4_130, memoryMegabytes: 5_000, languages: "14 languages", needsLanguage: true)
+
+    public static let parakeetRNNT = mlx(
+        id: "parakeet-rnnt-1.1b", name: "Parakeet RNNT 1.1B", repo: "mlx-community/parakeet-rnnt-1.1b",
+        revision: "7f399a0d3442123deae9194e71f5c984b2879efa", files: ["tokenizer.model", "vocab.txt"],
+        megabytes: 4_280, memoryMegabytes: 4_200, languages: "English only")
+
+    public static let graniteSpeech = mlx(
+        id: "granite-speech-5.0-2b", name: "Granite Speech 5.0 2B", repo: "ibm-granite/granite-speech-5.0-2b",
+        revision: "cf467f6cc2698739019113bc71739c4663b81d80",
+        files: ["added_tokens.json", "chat_template.jinja", "generation_config.json", "merges.txt",
+                "preprocessor_config.json", "processor_config.json", "special_tokens_map.json", "tokenizer.json",
+                "tokenizer_config.json", "vocab.json"],
+        megabytes: 4_640, memoryMegabytes: 14_200, languages: "6 languages")
+
+    public static let all: [ComparisonModel] = [
+        apple, parakeetV3, parakeetUltra, parakeetV2, parakeetRNNT,
+        whisperLargeV3Turbo, whisperLargeV3, whisperLargeV2, qwen3ASR, cohereTranscribe, graniteSpeech,
+    ]
 
     public init?(id: String) {
         guard let model = Self.all.first(where: { $0.id == id }) else { return nil }
@@ -53,7 +115,8 @@ public struct ComparisonModel: Identifiable, Hashable, Sendable {
     }
 
     private init(id: String, name: String, runtime: Runtime, folderName: String?, requiredFiles: [String],
-                 downloadBytes: Int64?, languages: String) {
+                 downloadBytes: Int64?, languages: String, source: Source? = nil, needsLanguage: Bool = false,
+                 memoryBytes: Int64? = nil) {
         self.id = id
         self.name = name
         self.runtime = runtime
@@ -61,6 +124,9 @@ public struct ComparisonModel: Identifiable, Hashable, Sendable {
         self.requiredFiles = requiredFiles
         self.downloadBytes = downloadBytes
         self.languages = languages
+        self.source = source
+        self.needsLanguage = needsLanguage
+        self.memoryBytes = memoryBytes
     }
 
     private static func parakeet(id: String, name: String, folder: String, joint: String = "JointDecisionv3.mlmodelc",
@@ -70,5 +136,25 @@ public struct ComparisonModel: Identifiable, Hashable, Sendable {
             requiredFiles: ["Preprocessor.mlmodelc", "Encoder.mlmodelc", "Decoder.mlmodelc", joint,
                             "parakeet_vocab.json"],
             downloadBytes: megabytes * 1_000_000, languages: languages)
+    }
+
+    private static func mlx(id: String, name: String, repo: String, revision: String, files: [String],
+                            megabytes: Int64, memoryMegabytes: Int64, languages: String,
+                            needsLanguage: Bool = false) -> ComparisonModel {
+        ComparisonModel(
+            id: id, name: name, runtime: .mlx, folderName: id,
+            requiredFiles: ["config.json", "model.safetensors"] + files,
+            downloadBytes: megabytes * 1_000_000, languages: languages,
+            source: Source(repo: repo, revision: revision), needsLanguage: needsLanguage,
+            memoryBytes: memoryMegabytes * 1_000_000)
+    }
+
+    private static func whisper(id: String, name: String, repo: String, revision: String,
+                                megabytes: Int64, memoryMegabytes: Int64) -> ComparisonModel {
+        mlx(id: id, name: name, repo: repo, revision: revision,
+            files: ["added_tokens.json", "generation_config.json", "merges.txt", "normalizer.json",
+                    "preprocessor_config.json", "special_tokens_map.json", "tokenizer.json",
+                    "tokenizer_config.json", "vocab.json"],
+            megabytes: megabytes, memoryMegabytes: memoryMegabytes, languages: "About 100 languages")
     }
 }

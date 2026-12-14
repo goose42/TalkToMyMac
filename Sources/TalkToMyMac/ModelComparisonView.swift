@@ -176,15 +176,39 @@ private struct NewComparisonView: View {
     private func modelSection(_ title: String, selection: Binding<ComparisonModel>, other: ComparisonModel) -> some View {
         Section(title) {
             Picker("Model", selection: selection) {
-                ForEach(ComparisonModel.all.filter { $0 != other }) { Text($0.name).tag($0) }
+                let models = ComparisonModel.all.filter { $0 != other }
+                choices("Ready to Use", models.filter { library.state(of: $0) == .ready })
+                choices("Needs Downloading", models.filter { ![.ready, .unavailable].contains(library.state(of: $0)) })
+                choices("Not in This Build", models.filter { library.state(of: $0) == .unavailable })
             }
-            ModelStatusRow(model: selection.wrappedValue, library: library)
+            ModelStatusRow(model: selection.wrappedValue, library: library, canDelete: runner.progress == nil)
+                .id(selection.wrappedValue)
+            if let memory = selection.wrappedValue.memoryBytes,
+               selection.wrappedValue.isHeavy(forMemory: Int64(ProcessInfo.processInfo.physicalMemory)) {
+                Label("Uses up to \(memory.formatted(.byteCount(style: .memory))) of memory, over half of what this Mac has. "
+                      + "Other apps may slow down while it runs.", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func choices(_ title: String, _ models: [ComparisonModel]) -> some View {
+        if !models.isEmpty {
+            Section(title) {
+                ForEach(models) { Text($0.name).tag($0) }
+            }
         }
     }
 
     /// Why Compare is unavailable, if it is.
     private var blocker: String? {
         if recordings.isEmpty { return "There are no recordings with transcripts to replay." }
+        let unavailable = [modelA, modelB].filter { library.state(of: $0) == .unavailable }
+        if !unavailable.isEmpty { return "This build can't run \(unavailable.map(\.name).formatted())." }
+        if language == nil, let model = [modelA, modelB].first(where: \.needsLanguage) {
+            return "\(model.name) can't detect the language. Choose one above."
+        }
         let missing = [modelA, modelB].filter { library.state(of: $0) != .ready }
         if !missing.isEmpty { return "Download \(missing.map(\.name).formatted()) first." }
         if runner.progress != nil { return "Another comparison is running." }
@@ -220,12 +244,26 @@ private struct NewComparisonView: View {
 private struct ModelStatusRow: View {
     let model: ComparisonModel
     let library: ComparisonModelLibrary
+    /// False while a comparison is running, since it may need the files.
+    let canDelete: Bool
+
+    @State private var confirmingDelete = false
 
     var body: some View {
         LabeledContent(model.languages) {
             switch library.state(of: model) {
             case .ready:
-                Label("Ready", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                HStack(spacing: 12) {
+                    Label("Ready", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    if ComparisonModelLibrary.isDeletable(model) {
+                        Button("Delete…", role: .destructive) { confirmingDelete = true }
+                            .disabled(!canDelete)
+                    }
+                }
+            case .unavailable:
+                Text("To add it, run “make transcriber-mlx”, then “make install”.")
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
             case .notDownloaded:
                 Button(downloadTitle) { library.download(model) }
             case .downloading(let fraction):
@@ -239,6 +277,12 @@ private struct ModelStatusRow: View {
                     Button("Retry") { library.download(model) }
                 }
             }
+        }
+        .confirmationDialog("Delete the \(model.name) model files?", isPresented: $confirmingDelete) {
+            Button("Delete", role: .destructive) { library.delete(model) }
+        } message: {
+            Text("This frees \(ComparisonModelLibrary.sizeOnDisk(model).formatted(.byteCount(style: .file))). "
+                 + "Saved comparisons are kept, and you can download the model again at any time.")
         }
     }
 
