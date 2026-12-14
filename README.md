@@ -90,6 +90,21 @@ make run     # builds and launches it
 make test    # runs the TalkToMyMacCore unit tests
 ```
 
+### More models to compare
+
+Compare Models includes Apple Speech and three Parakeet models as built. Seven more (Whisper Large
+v2, v3 and v3 Turbo, Qwen3-ASR, Cohere Transcribe, Parakeet RNNT, Granite Speech) run on MLX, whose
+GPU code only Xcode can compile:
+
+```sh
+xcodebuild -downloadComponent MetalToolchain   # once, if it's missing
+make transcriber-mlx                           # once, and after changing transcriber-mlx/
+make install
+```
+
+Each model is 1.6 to 4.6 GB and downloads only when you click Download. To add another model, add it
+to `ComparisonModel` and, if it needs special handling, to `transcriber-mlx/`.
+
 ## Prompts and evals
 
 The built-in formatting prompts are Markdown files in `Sources/TalkToMyMacCore/Prompts`, compiled

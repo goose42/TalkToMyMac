@@ -10,6 +10,8 @@ let package = Package(
         .library(name: "TalkToMyMacCore", targets: ["TalkToMyMacCore"]),
         // So the evals read draft prompt files exactly the way the build compiles them.
         .library(name: "PromptCodegen", targets: ["PromptCodegen"]),
+        // Shared with the MLX helper in `transcriber-mlx/`, which needs Xcode to build.
+        .library(name: "TranscriberLoop", targets: ["TranscriberLoop"]),
     ],
     dependencies: [
         // Runs the Parakeet speech-to-text Core ML model on-device.
@@ -63,12 +65,20 @@ let package = Package(
             ]
         ),
 
+        // What every speech model helper has in common: reading requests and answering them.
+        .target(
+            name: "TranscriberLoop",
+            dependencies: ["TalkToMyMacCore"],
+            path: "Sources/TranscriberLoop"
+        ),
+
         // Helper that runs one downloaded speech model in its own process for the Compare
         // Models window, so its memory and CPU can be measured apart from the app's.
         .executableTarget(
             name: "ttm-transcriber",
             dependencies: [
                 "TalkToMyMacCore",
+                "TranscriberLoop",
                 .product(name: "FluidAudio", package: "FluidAudio"),
             ],
             path: "Sources/Transcriber"

@@ -1,15 +1,11 @@
 import FluidAudio
 import Foundation
 import TalkToMyMacCore
+import TranscriberLoop
 
 /// Runs one of the Parakeet models, configured just as `ParakeetTranscriptionService` does for
 /// dictation.
-struct ParakeetModel {
-    struct UnknownModel: LocalizedError {
-        let id: String
-        var errorDescription: String? { "This version can't run the model “\(id)”." }
-    }
-
+struct ParakeetModel: TranscriberModel {
     private let manager: AsrManager
 
     static func download(modelID: String, to directory: URL, progress: @escaping @Sendable (Double) -> Void) async throws {

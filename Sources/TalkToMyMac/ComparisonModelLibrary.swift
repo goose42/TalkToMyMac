@@ -8,6 +8,8 @@ import TalkToMyMacCore
 @Observable
 final class ComparisonModelLibrary {
     enum State: Equatable {
+        /// This build of the app doesn't include what the model runs on.
+        case unavailable
         case notDownloaded
         case downloading(Double)
         case ready
@@ -24,6 +26,10 @@ final class ComparisonModelLibrary {
     /// Re-reads what's on disk; the dictation model's files are also managed from Settings.
     func refresh() {
         for model in ComparisonModel.all where downloads[model.id] == nil {
+            guard TranscriberHelper.isAvailable(for: model) else {
+                states[model.id] = .unavailable
+                continue
+            }
             let isReady = Self.isOnDisk(model)
             if case .failed = states[model.id], !isReady { continue }
             states[model.id] = isReady ? .ready : .notDownloaded
@@ -52,6 +58,7 @@ final class ComparisonModelLibrary {
         do {
             try FileManager.default.removeItem(at: directory)
             states[model.id] = .notDownloaded
+            refresh()
         } catch {
             states[model.id] = .failed("Couldn't delete the model files: \(error.localizedDescription)")
         }
@@ -79,7 +86,7 @@ final class ComparisonModelLibrary {
             .reduce(0) { $0 + Int64($1) }
     }
 
-    private static func isOnDisk(_ model: ComparisonModel) -> Bool {
+    static func isOnDisk(_ model: ComparisonModel) -> Bool {
         guard let directory = directory(of: model) else { return true }
         let files = FileManager.default
         return !files.fileExists(atPath: partialMarker(for: directory).path) && model.requiredFiles.allSatisfy {
@@ -99,7 +106,7 @@ final class ComparisonModelLibrary {
         do {
             try files.createDirectory(at: directory.deletingLastPathComponent(), withIntermediateDirectories: true)
             files.createFile(atPath: marker.path, contents: nil)
-            let helper = try TranscriberHelper()
+            let helper = try TranscriberHelper(for: model)
             defer { helper.stop() }
             try await helper.download(model, to: directory, progress: progress)
             try files.removeItem(at: marker)

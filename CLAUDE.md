@@ -26,6 +26,10 @@ macOS menu-bar dictation app (Swift 6, SwiftPM, macOS 26+). Speech is transcribe
 - `Sources/Transcriber` — `ttm-transcriber`, a helper that runs one downloaded speech model in its
   own process for the Compare Models window, so its memory and CPU are measured apart from the
   app's. Talks JSON lines (`TranscriberMessage` in Core); `make build` puts it in `Contents/Helpers`.
+- `Sources/TranscriberLoop` — the request loop both helpers share.
+- `transcriber-mlx/` — standalone package for `ttm-transcriber-mlx`, the same helper for models that
+  run on MLX (Whisper, Qwen3-ASR, …). Needs Xcode's Metal toolchain, so `swift build` and `make build`
+  don't compile it; `make build` bundles it if `make transcriber-mlx` has built it.
 - `Sources/TalkToMyMacCore/Prompts` — built-in prompts as Markdown, compiled into `PromptLibrary`
   by `Plugins/PromptCompilerPlugin` (codegen in `Sources/PromptCodegen`, tested in
   `Tests/PromptCodegenTests`). Edit the `.md`, not Swift; see its README.
@@ -40,5 +44,6 @@ macOS menu-bar dictation app (Swift 6, SwiftPM, macOS 26+). Speech is transcribe
   harness's own tests
 - `make build` — build and sign `build/TalkToMyMac.app`
 - `make run` / `make install` — launch / install to `/Applications` (both run `check-deps`)
+- `make transcriber-mlx` — build the optional MLX helper; rerun after changing it or `TranscriberLoop`
 - `make setup-signing` — one-time; creates the "TalkToMyMac Dev" identity so Microphone and
   Accessibility grants survive rebuilds

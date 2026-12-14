@@ -6,13 +6,13 @@ import TalkToMyMacCore
 @MainActor
 final class TranscriberHelper {
     enum HelperError: LocalizedError {
-        case missing
+        case missing(String)
         case stopped
         case model(String)
 
         var errorDescription: String? {
             switch self {
-            case .missing: return "The ttm-transcriber helper is missing from the app. Rebuild it with “make build”."
+            case .missing(let name): return "The \(name) helper is missing from the app."
             case .stopped: return "The model stopped unexpectedly."
             case .model(let message): return message
             }
@@ -25,8 +25,10 @@ final class TranscriberHelper {
 
     var pid: pid_t { process.processIdentifier }
 
-    init() throws {
-        guard let executable = Self.executable else { throw HelperError.missing }
+    init(for model: ComparisonModel) throws {
+        guard let name = Self.name(for: model.runtime), let executable = Self.executable(named: name) else {
+            throw HelperError.missing(Self.name(for: model.runtime) ?? "transcriber")
+        }
         let output = Pipe()
         process.executableURL = executable
         process.standardInput = input
@@ -104,11 +106,28 @@ final class TranscriberHelper {
         return event
     }
 
+    /// Whether this build of the app includes what `model` runs on. The MLX helper is optional,
+    /// because it needs Xcode's Metal toolchain to build.
+    static func isAvailable(for model: ComparisonModel) -> Bool {
+        name(for: model.runtime).map { executable(named: $0) != nil } ?? true
+    }
+
+    /// Nil for Apple's model, which doesn't use a helper.
+    private static func name(for runtime: ComparisonModel.Runtime) -> String? {
+        switch runtime {
+        case .appleSpeech: return nil
+        case .fluidAudio: return "ttm-transcriber"
+        case .mlx: return "ttm-transcriber-mlx"
+        }
+    }
+
     /// In the app bundle's Helpers folder, or next to the executable when run with `swift run`.
-    private static var executable: URL? {
+    /// The MLX helper is inside a bundle of its own, which holds its GPU code.
+    private static func executable(named name: String) -> URL? {
         guard let folder = Bundle.main.executableURL?.deletingLastPathComponent() else { return nil }
-        return [folder.deletingLastPathComponent().appendingPathComponent("Helpers"), folder]
-            .map { $0.appendingPathComponent("ttm-transcriber") }
+        let helpers = folder.deletingLastPathComponent().appendingPathComponent("Helpers")
+        return [helpers, helpers.appendingPathComponent("\(name).app/Contents/MacOS"), folder]
+            .map { $0.appendingPathComponent(name) }
             .first { FileManager.default.isExecutableFile(atPath: $0.path) }
     }
 }
