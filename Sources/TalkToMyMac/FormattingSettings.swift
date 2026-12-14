@@ -17,6 +17,8 @@ final class FormattingSettings: @unchecked Sendable {
         static let promptPreset = "promptPreset"
         static let customInstructions = "customInstructions"
         static let autoPasteEnabled = "autoPasteEnabled"
+        static let learnFromEdits = "learnFromEdits"
+        static let ignoredCorrections = "ignoredCorrections"
         static let systemAudioAction = "systemAudioAction"
         static let systemAudioDampenLevel = "systemAudioDampenLevel"
         static let systemAudioAllDevices = "systemAudioAllDevices"
@@ -167,6 +169,16 @@ final class FormattingSettings: @unchecked Sendable {
         didSet { UserDefaults.standard.set(autoPasteEnabled, forKey: Keys.autoPasteEnabled) }
     }
 
+    /// Whether to follow the text box after a paste and offer the user's fixes as dictionary words.
+    var learnFromEdits: Bool {
+        didSet { UserDefaults.standard.set(learnFromEdits, forKey: Keys.learnFromEdits) }
+    }
+
+    /// `PasteCorrection.key`s the user chose to ignore, so they aren't offered again.
+    var ignoredCorrections: Set<String> {
+        didSet { UserDefaults.standard.set(ignoredCorrections.sorted(), forKey: Keys.ignoredCorrections) }
+    }
+
     /// What happens to the Mac's sound output for the length of each recording.
     var systemAudioAction: SystemAudioAction {
         didSet { UserDefaults.standard.set(systemAudioAction.rawValue, forKey: Keys.systemAudioAction) }
@@ -248,6 +260,8 @@ final class FormattingSettings: @unchecked Sendable {
         isEnabled = defaults.object(forKey: Keys.llmFormattingEnabled) as? Bool ?? true
         deterministicCleanupEnabled = defaults.object(forKey: Keys.deterministicCleanupEnabled) as? Bool ?? false
         autoPasteEnabled = defaults.object(forKey: Keys.autoPasteEnabled) as? Bool ?? true
+        learnFromEdits = defaults.object(forKey: Keys.learnFromEdits) as? Bool ?? true
+        ignoredCorrections = Set(defaults.stringArray(forKey: Keys.ignoredCorrections) ?? [])
         if let raw = defaults.string(forKey: Keys.systemAudioAction), let saved = SystemAudioAction(rawValue: raw) {
             systemAudioAction = saved
         } else {

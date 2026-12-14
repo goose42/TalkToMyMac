@@ -92,6 +92,14 @@ public final class DictionaryEditor {
         return added
     }
 
+    /// Records that the speech model writes `heard` when the user says `written`, adding the word
+    /// if it's new.
+    public func learn(written: String, heard: String) {
+        let existing = items.first { $0.entry.written.caseInsensitiveCompare(written) == .orderedSame }
+        guard let id = existing?.id ?? add(written) else { return }
+        addSoundsLike([heard], to: id)
+    }
+
     public func remove(_ id: UUID) {
         cancelGeneration(for: id)
         items.removeAll { $0.id == id }

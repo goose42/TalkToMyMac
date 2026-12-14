@@ -135,6 +135,8 @@ Open Settings from the menu bar item (⌘,) to:
   and stutters, turns spoken punctuation, numbers and "write an email to…" into text. It runs
   before LLM formatting, or on its own. The dictionary's sounds-like fixes always run, also
   without a model, and the LLM never sees the dictionary.
+- **Learns from your edits** — fix a mis-heard word right after dictating it, and the recording
+  indicator offers to add it to the dictionary. Off switch in Settings → General.
   If it replaced words in a dictation, the floating indicator shows how many; click it to
   switch any of them back to what you said. In a terminal, where a paste can't be fixed
   afterwards, the choices pop up before pasting instead, with Paste and Cancel buttons.
