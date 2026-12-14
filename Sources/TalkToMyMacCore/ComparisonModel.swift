@@ -92,6 +92,28 @@ public struct ComparisonModel: Identifiable, Hashable, Sendable {
         files: ["preprocessor_config.json", "special_tokens_map.json", "tokenizer.model", "tokenizer_config.json"],
         megabytes: 4_130, memoryMegabytes: 5_000, languages: "14 languages", needsLanguage: true)
 
+    public static let cohereTranscribe2 = cohere2(
+        id: "cohere-transcribe-2.0", name: "Cohere Transcribe 2.0", repo: "CohereLabs/cohere-transcribe-2.0",
+        revision: "9a3e4a35285e4d7a390bd632bc6a90c871fc7531", megabytes: 4_300, memoryMegabytes: 5_000)
+
+    public static let cohereTranscribe2Nano = cohere2(
+        id: "cohere-transcribe-2.0-nano", name: "Cohere Transcribe 2.0 Nano",
+        repo: "CohereLabs/cohere-transcribe-2.0-nano",
+        revision: "6ae4cfe3a74eb329fc34d991e52fc027d0210ff7", megabytes: 920, memoryMegabytes: 1_500)
+
+    /// A fine-tune of Whisper Large v3 Turbo.
+    public static let theWhisperTurbo = whisper(
+        id: "thewhisper-large-v3-turbo", name: "TheWhisper Large v3 Turbo", repo: "TheStageAI/thewhisper-large-v3-turbo",
+        revision: "6990767a4b1c15bd7d3a77ba6953236bc8acdb1d", megabytes: 3_240, memoryMegabytes: 4_800)
+
+    /// A fine-tune of Qwen3-ASR 1.7B.
+    public static let musciASR = mlx(
+        id: "musci-asr-qwen-1019", name: "Musci-ASR 1.7B", repo: "Musci-research/Musci-ASR-qwen-1019",
+        revision: "c376e9c4faa9e01a6b54752080448f617847ffe1", weights: "model-00000-of-00001.safetensors",
+        files: ["chat_template.json", "generation_config.json", "merges.txt", "preprocessor_config.json",
+                "tokenizer.json", "tokenizer_config.json", "vocab.json"],
+        megabytes: 4_090, memoryMegabytes: 5_800, languages: "30 languages")
+
     public static let parakeetRNNT = mlx(
         id: "parakeet-rnnt-1.1b", name: "Parakeet RNNT 1.1B", repo: "mlx-community/parakeet-rnnt-1.1b",
         revision: "7f399a0d3442123deae9194e71f5c984b2879efa", files: ["tokenizer.model", "vocab.txt"],
@@ -107,7 +129,8 @@ public struct ComparisonModel: Identifiable, Hashable, Sendable {
 
     public static let all: [ComparisonModel] = [
         apple, parakeetV3, parakeetUltra, parakeetV2, parakeetRNNT,
-        whisperLargeV3Turbo, whisperLargeV3, whisperLargeV2, qwen3ASR, cohereTranscribe, graniteSpeech,
+        cohereTranscribe2, cohereTranscribe2Nano, cohereTranscribe, theWhisperTurbo,
+        whisperLargeV3Turbo, whisperLargeV3, whisperLargeV2, musciASR, qwen3ASR, graniteSpeech,
     ]
 
     public init?(id: String) {
@@ -144,15 +167,24 @@ public struct ComparisonModel: Identifiable, Hashable, Sendable {
             downloadBytes: megabytes * 1_000_000, languages: languages)
     }
 
-    private static func mlx(id: String, name: String, repo: String, revision: String, files: [String],
+    private static func mlx(id: String, name: String, repo: String, revision: String,
+                            weights: String = "model.safetensors", files: [String],
                             megabytes: Int64, memoryMegabytes: Int64, languages: String,
                             needsLanguage: Bool = false) -> ComparisonModel {
         ComparisonModel(
             id: id, name: name, runtime: .mlx, folderName: id,
-            requiredFiles: ["config.json", "model.safetensors"] + files,
+            requiredFiles: ["config.json", weights] + files,
             downloadBytes: megabytes * 1_000_000, languages: languages,
             source: Source(repo: repo, revision: revision), needsLanguage: needsLanguage,
             memoryBytes: memoryMegabytes * 1_000_000)
+    }
+
+    private static func cohere2(id: String, name: String, repo: String, revision: String,
+                                megabytes: Int64, memoryMegabytes: Int64) -> ComparisonModel {
+        mlx(id: id, name: name, repo: repo, revision: revision,
+            files: ["chat_template.jinja", "generation_config.json", "processor_config.json",
+                    "special_tokens_map.json", "tokenizer.json", "tokenizer_config.json"],
+            megabytes: megabytes, memoryMegabytes: memoryMegabytes, languages: "14 languages")
     }
 
     private static func whisper(id: String, name: String, repo: String, revision: String,

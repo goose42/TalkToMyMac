@@ -11,11 +11,15 @@ public enum TranscriptionEngine: String, CaseIterable, Hashable, Sendable {
     case parakeetUltra = "parakeet-ultra"
     case parakeetTDTv2 = "parakeet-tdt-0.6b-v2"
     case parakeetRNNT = "parakeet-rnnt-1.1b"
+    case cohereTranscribe2 = "cohere-transcribe-2.0"
+    case cohereTranscribe2Nano = "cohere-transcribe-2.0-nano"
+    case cohereTranscribe = "cohere-transcribe-03-2026"
+    case theWhisperTurbo = "thewhisper-large-v3-turbo"
     case whisperLargeV3Turbo = "whisper-large-v3-turbo"
     case whisperLargeV3 = "whisper-large-v3"
     case whisperLargeV2 = "whisper-large-v2"
+    case musciASR = "musci-asr-qwen-1019"
     case qwen3ASR = "qwen3-asr-1.7b"
-    case cohereTranscribe = "cohere-transcribe-03-2026"
     case graniteSpeech = "granite-speech-5.0-2b"
 
     /// The engine selected on first launch.
