@@ -40,11 +40,14 @@ struct MLXModel: TranscriberModel {
             output = granite.generate(audio: audio, sourceLanguage: language, punctuate: true)
         } else {
             let defaults = model.defaultGenerationParameters
+            // The second Cohere model crashes on a language it doesn't know, so let it detect those.
+            let isUnknown = model is CohereTranscribe2Model
+                && !CohereTranscribe2Model.languages.contains(language ?? "")
             // Cohere's model hears at most 35 seconds (`max_audio_clip_s` in its config) and drops
             // the rest, but the library gives it 20 minutes at a time unless told otherwise.
             let chunkDuration = model is CohereTranscribeModel ? 35 : defaults.chunkDuration
             output = model.generate(audio: audio, generationParameters: STTGenerateParameters(
-                maxTokens: defaults.maxTokens, temperature: 0, language: language,
+                maxTokens: defaults.maxTokens, temperature: 0, language: isUnknown ? nil : language,
                 chunkDuration: chunkDuration, minChunkDuration: defaults.minChunkDuration))
         }
         // Some models put each chunk of a long recording on its own line.
