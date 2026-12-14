@@ -110,9 +110,14 @@ final class FormattingSettings: @unchecked Sendable {
         didSet { UserDefaults.standard.set(transcriptionEngine.rawValue, forKey: Keys.transcriptionEngine) }
     }
 
-    /// The language Parakeet should expect, or nil to let it detect the language (the default).
+    /// The language an external model should expect, or nil for Automatic (the default).
     var parakeetLanguage: ParakeetLanguage? {
         didSet { UserDefaults.standard.set(parakeetLanguage?.rawValue, forKey: Keys.parakeetLanguage) }
+    }
+
+    /// The language to tell the selected speech model, as an ISO code; nil lets it detect one.
+    var transcriptionLanguage: String? {
+        transcriptionEngine.language(chosen: parakeetLanguage, system: Locale.current.language.languageCode?.identifier)
     }
 
     /// The model used when `provider` is `.groq`.

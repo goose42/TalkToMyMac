@@ -50,6 +50,10 @@ final class ComparisonModelTests: XCTestCase {
         XCTAssertEqual(ComparisonModel.all.filter(\.needsLanguage), [.cohereTranscribe])
     }
 
+    func testEnglishOnlyModels() {
+        XCTAssertEqual(ComparisonModel.all.filter(\.isEnglishOnly), [.parakeetV2, .parakeetRNNT])
+    }
+
     func testWarnsOnlyWhenAModelWouldTakeMostOfTheMemory() {
         let gigabyte: Int64 = 1 << 30
         XCTAssertTrue(ComparisonModel.graniteSpeech.isHeavy(forMemory: 16 * gigabyte))

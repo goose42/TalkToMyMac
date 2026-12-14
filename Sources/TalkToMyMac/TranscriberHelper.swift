@@ -1,8 +1,8 @@
 import Foundation
 import TalkToMyMacCore
 
-/// A running `ttm-transcriber`: one model in its own process, so its memory and CPU can be
-/// measured apart from the app's, and a crash in it can't interrupt dictation.
+/// A running `ttm-transcriber`: one model in its own process, so a crash in it can't take the app
+/// down, and the Compare Models window can measure its memory and CPU apart from the app's.
 @MainActor
 final class TranscriberHelper {
     enum HelperError: LocalizedError {
@@ -18,6 +18,9 @@ final class TranscriberHelper {
             }
         }
     }
+
+    /// What every model expects: 16 kHz mono.
+    nonisolated static let sampleRate: Double = 16_000
 
     private let process = Process()
     private let input = Pipe()
@@ -75,8 +78,12 @@ final class TranscriberHelper {
         }
     }
 
-    func transcribe(id: String, samplesPath: String, language: String?) async throws -> (text: String, seconds: Double) {
-        try send(.transcribe(id: id, samplesPath: samplesPath, language: language))
+    /// Transcribes mono samples at `sampleRate`. Only one call may run at a time.
+    func transcribe(id: String, samples: [Float], language: String?) async throws -> (text: String, seconds: Double) {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("transcribe-\(UUID().uuidString).f32")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try samples.withUnsafeBytes { try Data($0).write(to: file) }
+        try send(.transcribe(id: id, samplesPath: file.path, language: language))
         while true {
             if case .transcribed(id, let text, let seconds) = try await nextEvent() { return (text, seconds) }
         }

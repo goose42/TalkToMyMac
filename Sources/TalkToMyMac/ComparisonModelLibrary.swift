@@ -2,8 +2,9 @@ import Foundation
 import Observation
 import TalkToMyMacCore
 
-/// The downloaded models the Compare Models window can run. Nothing is downloaded until
-/// `download` is called.
+/// The speech models the app can download, for dictation and the Compare Models window. Nothing
+/// is downloaded until `download` is called. Delete through `DictationModels`, which stops using
+/// the model first.
 @MainActor
 @Observable
 final class ComparisonModelLibrary {
@@ -16,6 +17,9 @@ final class ComparisonModelLibrary {
         case failed(String)
     }
 
+    /// Called when a model finishes downloading.
+    @ObservationIgnored var onDownloaded: (ComparisonModel) -> Void = { _ in }
+
     private var states: [String: State] = [:]
     @ObservationIgnored private var downloads: [String: Task<Void, Never>] = [:]
 
@@ -23,7 +27,7 @@ final class ComparisonModelLibrary {
 
     func state(of model: ComparisonModel) -> State { states[model.id] ?? .notDownloaded }
 
-    /// Re-reads what's on disk; the dictation model's files are also managed from Settings.
+    /// Re-reads what's on disk.
     func refresh() {
         for model in ComparisonModel.all where downloads[model.id] == nil {
             guard TranscriberHelper.isAvailable(for: model) else {
@@ -45,7 +49,9 @@ final class ComparisonModelLibrary {
             }
             downloads[model.id] = nil
             switch result {
-            case .success: states[model.id] = Self.isOnDisk(model) ? .ready : .failed("The download is incomplete.")
+            case .success:
+                states[model.id] = Self.isOnDisk(model) ? .ready : .failed("The download is incomplete.")
+                if states[model.id] == .ready { onDownloaded(model) }
             case .failure(let error): states[model.id] = Task.isCancelled ? .notDownloaded : .failed(error.localizedDescription)
             }
         }
@@ -66,9 +72,14 @@ final class ComparisonModelLibrary {
 
     // MARK: Files
 
-    /// The dictation model's files belong to Settings → Models, so they're only deleted there.
-    static func isDeletable(_ model: ComparisonModel) -> Bool {
-        model.folderName != nil && model != .parakeetV3
+    /// Apple's model belongs to macOS.
+    static func isDeletable(_ model: ComparisonModel) -> Bool { model.folderName != nil }
+
+    /// What's on disk, including models this build can't run.
+    var deletableModels: [ComparisonModel] {
+        ComparisonModel.all.filter {
+            Self.isDeletable($0) && [.ready, .unavailable].contains(state(of: $0)) && Self.isOnDisk($0)
+        }
     }
 
     static func directory(of model: ComparisonModel) -> URL? {

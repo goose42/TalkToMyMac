@@ -179,10 +179,7 @@ private struct HelperComparisonTranscriber: ComparisonTranscribing {
     var pids: [pid_t] { [helper.pid] }
 
     func transcribe(id: String, samples: [Float], language: String?) async throws -> (text: String, seconds: Double) {
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("comparison-\(UUID().uuidString).f32")
-        defer { try? FileManager.default.removeItem(at: file) }
-        try samples.withUnsafeBytes { try Data($0).write(to: file) }
-        return try await helper.transcribe(id: id, samplesPath: file.path, language: language)
+        try await helper.transcribe(id: id, samples: samples, language: language)
     }
 
     func stop() { helper.stop() }
@@ -220,7 +217,7 @@ private struct AppleComparisonTranscriber: ComparisonTranscribing {
 
 /// Decodes a saved recording once, so both models hear exactly the same samples.
 enum RecordingDecoder {
-    static let sampleRate: Double = 16_000
+    static let sampleRate = TranscriberHelper.sampleRate
 
     static func samples(of url: URL) throws -> [Float] {
         let file = try AVAudioFile(forReading: url, commonFormat: .pcmFormatFloat32, interleaved: false)
