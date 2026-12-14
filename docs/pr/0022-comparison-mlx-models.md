@@ -1,6 +1,6 @@
 # #0022 — Add seven MLX models to Compare Models
 
-- Branch: `jv.comparison-mlx-models` · Merged: not yet · Commits: d21895f
+- Branch: `jv.comparison-mlx-models` · Merged: not yet · Commits: d21895f, 6c4248c
 
 ## Why
 #0021 shipped the Compare Models window with only the models FluidAudio and macOS can run. The user
@@ -39,9 +39,9 @@ under 4B parameters and run on Apple silicon.
   be told to punctuate.
 - **MLX's cache is limited to 256 MB.** Unlimited, Parakeet RNNT peaked at 30 GB instead of 4.2 GB,
   at no gain in speed.
-- **Left out:** models over 4B parameters (including Voxtral Mini, really 4.68B), Canary Qwen (chosen
-  before this library was found to support Canary; not re-checked), and WhisperX, a pipeline around
-  Whisper.
+- **Left out:** models over 4B parameters (including Voxtral Mini, really 4.68B), Canary Qwen 2.5B
+  (`mlx-audio-swift` supports only the original Canary, without the Qwen language model), and
+  WhisperX, a pipeline around Whisper.
 
 ## Tests
 - `ComparisonModelTests`: pinned revisions, required files, language need, memory warning.
@@ -49,7 +49,7 @@ under 4B parameters and run on Apple silicon.
 - By hand, through the real runner, against Parakeet v3 on 53 recordings including the 15 longest.
   No failures or empty results:
 
-| Model | Speed (× real time) | Peak memory | GPU time | Words unlike v3 |
+| Model | Speed (× real time) | Peak memory (decimal GB; the app shows binary) | GPU time | Words unlike v3 |
 |---|---|---|---|---|
 | Cohere Transcribe | 86 | 5.0 GB | 12 s | 5.2% |
 | Whisper Large v3 Turbo | 78 | 2.5 GB | 15 s | 6.7% |
@@ -63,6 +63,8 @@ under 4B parameters and run on Apple silicon.
 
 ## Follow-ups / known gaps
 - Not clicked through in the installed app; the form was only rendered offscreen.
+- Stacked on #0021: rebase onto `main` once that merges, especially if it's squash-merged.
+- The grouped model menus have never been opened, only compiled.
 - Tested in English only.
 - Parakeet RNNT writes no capitals or punctuation, so judge it with punctuation ignored. It also
   missed about a fifth of one 69-second recording.
