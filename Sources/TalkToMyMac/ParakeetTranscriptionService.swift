@@ -5,9 +5,9 @@ import Observation
 import TalkToMyMacCore
 
 /// Speech-to-text using NVIDIA's Parakeet TDT 0.6B v3, converted to Core ML and run on the
-/// Neural Engine through FluidAudio. Unlike Apple's model, the app downloads and hosts this one
-/// itself: the files live under Application Support, and the model only occupies memory
-/// between `load()` and `unload()`.
+/// Neural Engine through FluidAudio. Unlike Apple's model, the app hosts this one itself: the
+/// files live under Application Support, where `ComparisonModelLibrary` downloads and deletes
+/// them, and the model only occupies memory between `load()` and `unload()`.
 ///
 /// `@unchecked Sendable` for the same reason as `SpeechTranscriptionService`: shared between
 /// the main-actor Settings UI (reads `state`) and the non-isolated recording pipeline (calls
@@ -16,8 +16,6 @@ import TalkToMyMacCore
 @Observable
 final class ParakeetTranscriptionService: SpeechTranscribing, @unchecked Sendable {
     private(set) var state: ExternalModelState
-    /// Fraction of the download completed, while `state` is `.downloading`.
-    private(set) var downloadProgress: Double = 0
 
     @ObservationIgnored private var manager: AsrManager?
 
@@ -37,31 +35,11 @@ final class ParakeetTranscriptionService: SpeechTranscribing, @unchecked Sendabl
 
     var isReady: Bool { state == .ready }
 
-    /// Bytes the model files take up on disk, or nil if they aren't there.
-    var sizeOnDisk: Int64? {
-        guard state.isOnDisk else { return nil }
-        let keys: [URLResourceKey] = [.totalFileAllocatedSizeKey]
-        guard let files = FileManager.default.enumerator(at: Self.modelDirectory, includingPropertiesForKeys: keys)
-        else { return nil }
-        return files.compactMap { try? ($0 as? URL)?.resourceValues(forKeys: Set(keys)).totalFileAllocatedSize }
-            .reduce(Int64(0)) { $0 + Int64($1) }
-    }
-
-    /// Downloads the model files, then loads them.
-    func download() async {
-        guard state == .notDownloaded || isFailed else { return }
-        state = .downloading
-        downloadProgress = 0
-        do {
-            try await AsrModels.download(to: Self.modelDirectory, version: .v3) { [weak self] progress in
-                Task { @MainActor in self?.downloadProgress = progress.fractionCompleted }
-            }
-            state = .downloaded
-        } catch {
-            state = .failed("Download failed: \(error.localizedDescription)")
-            return
-        }
-        await load()
+    /// Re-reads whether the files are on disk, after they're downloaded or deleted.
+    func refresh() {
+        let exists = AsrModels.modelsExist(at: Self.modelDirectory, version: .v3)
+        if state == .notDownloaded, exists { state = .downloaded }
+        if state == .downloaded || isFailed, !exists { state = .notDownloaded }
     }
 
     /// Loads the downloaded model into memory so it can transcribe.
@@ -89,17 +67,6 @@ final class ParakeetTranscriptionService: SpeechTranscribing, @unchecked Sendabl
         self.manager = nil
         await manager.cleanup()
         state = .downloaded
-    }
-
-    /// Unloads the model and deletes its files.
-    func deleteFiles() async {
-        await unload()
-        do {
-            try FileManager.default.removeItem(at: Self.modelDirectory)
-            state = .notDownloaded
-        } catch {
-            state = .failed("Couldn't delete the model files: \(error.localizedDescription)")
-        }
     }
 
     func transcribe(samples: [Float], sampleRate: Double) async -> TranscriptionOutcome? {

@@ -72,8 +72,8 @@ let package = Package(
             path: "Sources/TranscriberLoop"
         ),
 
-        // Helper that runs one downloaded speech model in its own process for the Compare
-        // Models window, so its memory and CPU can be measured apart from the app's.
+        // Helper that runs one downloaded speech model in its own process, for dictation
+        // and for the Compare Models window, which measures its memory and CPU.
         .executableTarget(
             name: "ttm-transcriber",
             dependencies: [

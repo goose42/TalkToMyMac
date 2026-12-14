@@ -3,7 +3,7 @@ import TalkToMyMacCore
 /// The cleaner the recording pipeline sees. The dictionary's written forms are always swapped
 /// in here (the formatting model never sees the dictionary); full deterministic cleanup runs
 /// too when it's on and the dictation is in English. The settings are read on every call, so
-/// toggling cleanup, editing the dictionary or changing Parakeet's language takes effect on the
+/// toggling cleanup, editing the dictionary or changing the language takes effect on the
 /// next dictation.
 /// `@unchecked Sendable`: holds only an immutable reference to a thread-agnostic object.
 final class CleanupRouter: TextCleaning, @unchecked Sendable {
@@ -18,8 +18,6 @@ final class CleanupRouter: TextCleaning, @unchecked Sendable {
                                    fullCleanup: settings.deterministicCleanupEnabled, language: language)
     }
 
-    /// The language the user chose for Parakeet, when Parakeet is the selected engine.
-    private var language: String? {
-        settings.transcriptionEngine == .parakeetTDTv3 ? settings.parakeetLanguage?.rawValue : nil
-    }
+    /// The language the selected model is told to expect, if any.
+    private var language: String? { settings.transcriptionLanguage }
 }

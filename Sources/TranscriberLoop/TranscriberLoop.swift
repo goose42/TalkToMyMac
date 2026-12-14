@@ -17,8 +17,8 @@ public struct UnknownModel: LocalizedError {
     public var errorDescription: String? { "This version can't run the model “\(id)”." }
 }
 
-/// What every `ttm-transcriber` helper does: downloads or runs one speech model for the Compare
-/// Models window. Reads `TranscriberRequest`s from standard input, one per line, and answers with
+/// What every `ttm-transcriber` helper does: downloads or runs one speech model for
+/// dictation or the Compare Models window. Reads `TranscriberRequest`s from standard input, one per line, and answers with
 /// `TranscriberEvent`s on standard output. Returns when its input closes, and exits if the app
 /// that started it goes away.
 public enum TranscriberLoop {

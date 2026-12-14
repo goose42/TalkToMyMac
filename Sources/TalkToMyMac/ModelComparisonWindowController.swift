@@ -8,25 +8,28 @@ import TalkToMyMacCore
 @MainActor
 final class ModelComparisonWindowController: NSObject, NSWindowDelegate {
     let store = ComparisonStore()
-    let library = ComparisonModelLibrary()
+    let models: DictationModels
     let runner: ComparisonRunner
 
     private let settings: FormattingSettings
     private let transcriptionStore: TranscriptionStore
     private var window: NSWindow?
 
-    init(speechService: SpeechTranscriptionService, settings: FormattingSettings,
+    init(speechService: SpeechTranscriptionService, models: DictationModels, settings: FormattingSettings,
          transcriptionStore: TranscriptionStore, isDictating: @escaping @MainActor () -> Bool) {
+        self.models = models
         self.settings = settings
         self.transcriptionStore = transcriptionStore
         runner = ComparisonRunner(store: store, speechService: speechService, isDictating: isDictating)
+        super.init()
+        models.isComparing = { [runner] in runner.progress != nil }
     }
 
     var isOpen: Bool { window.map { $0.isVisible || $0.isMiniaturized } ?? false }
 
     func showWindow() {
         DockPresence.windowOpened(self)
-        library.refresh()
+        models.library.refresh()
         if window == nil { window = makeWindow() }
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -34,7 +37,7 @@ final class ModelComparisonWindowController: NSObject, NSWindowDelegate {
 
     private func makeWindow() -> NSWindow {
         let controller = NSHostingController(rootView: ModelComparisonView(
-            store: store, library: library, runner: runner, settings: settings, transcriptionStore: transcriptionStore))
+            store: store, models: models, runner: runner, settings: settings, transcriptionStore: transcriptionStore))
         controller.sizingOptions = []
         let window = NSWindow(contentViewController: controller)
         window.title = "Compare Models"

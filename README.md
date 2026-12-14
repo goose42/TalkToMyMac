@@ -90,9 +90,9 @@ make run     # builds and launches it
 make test    # runs the TalkToMyMacCore unit tests
 ```
 
-### More models to compare
+### More speech models
 
-Compare Models includes Apple Speech and three Parakeet models as built. Seven more (Whisper Large
+Dictation and Compare Models include Apple Speech and three Parakeet models as built. Seven more (Whisper Large
 v2, v3 and v3 Turbo, Qwen3-ASR, Cohere Transcribe, Parakeet RNNT, Granite Speech) run on MLX, whose
 GPU code only Xcode can compile:
 
@@ -103,7 +103,7 @@ make install
 ```
 
 Each model is 1.6 to 4.6 GB and downloads only when you click Download. To add another model, add it
-to `ComparisonModel` and, if it needs special handling, to `transcriber-mlx/`.
+to `ComparisonModel` and `TranscriptionEngine` and, if it needs special handling, to `transcriber-mlx/`.
 
 ## Prompts and evals
 
@@ -127,6 +127,7 @@ Open Settings from the menu bar item (⌘,) to:
   is required, except for F1–F20 and Fn on its own (push to talk only). macOS can't detect clashes with other apps' shortcuts,
   so if one doesn't respond, something else probably owns it — pick another.
 - Check on-device Speech model status and trigger a download.
+- Choose the speech model for dictation, and download or delete models, in Models.
 - Compare two speech models on a random sample of your own recordings (Models → Compare Models…):
   differences are highlighted, you judge which is right without seeing the names, and speed,
   memory, CPU, GPU and energy are measured. Models are downloaded only when you ask.

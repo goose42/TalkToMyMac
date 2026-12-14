@@ -1,6 +1,5 @@
-/// A speech-to-text model the Compare Models window can run. Kept apart from
-/// `TranscriptionEngine`, which lists the models dictation itself can use: comparing a model
-/// doesn't make it selectable for dictation.
+/// A speech-to-text model the app can run, for dictation or in the Compare Models window. Each
+/// has a `TranscriptionEngine`, which is what the settings and history refer to.
 public struct ComparisonModel: Identifiable, Hashable, Sendable {
     /// What runs the model.
     public enum Runtime: Hashable, Sendable {
@@ -19,8 +18,8 @@ public struct ComparisonModel: Identifiable, Hashable, Sendable {
         public let revision: String
     }
 
-    /// Stable identifier, saved with every comparison. A model dictation can also use has the
-    /// same ID as its `TranscriptionEngine.modelID`.
+    /// Stable identifier, saved with every comparison and dictation. The same as its
+    /// `TranscriptionEngine.modelID`.
     public let id: String
     public let name: String
     public let runtime: Runtime
@@ -42,6 +41,13 @@ public struct ComparisonModel: Identifiable, Hashable, Sendable {
     /// Whether the model would take over half of a Mac's memory, and so could slow everything down.
     public func isHeavy(forMemory physicalBytes: Int64) -> Bool {
         memoryBytes.map { $0 > physicalBytes / 2 } ?? false
+    }
+
+    public var isEnglishOnly: Bool { self == .parakeetV2 || self == .parakeetRNNT }
+
+    /// Something to know before dictating with it, if anything.
+    public var caveat: String? {
+        self == .parakeetRNNT ? "Writes no capitals or punctuation." : nil
     }
 
     public static let apple = ComparisonModel(

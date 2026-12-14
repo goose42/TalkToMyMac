@@ -28,7 +28,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     private lazy var audioCapture = AudioCapture(queue: audioQueue)
     private let speechService = SpeechTranscriptionService()
     private let parakeetService = ParakeetTranscriptionService()
+    private let helperService = HelperTranscriptionService()
     private let formattingSettings = FormattingSettings()
+    private lazy var dictationModels = DictationModels(
+        library: ComparisonModelLibrary(), settings: formattingSettings, parakeet: parakeetService, hosted: helperService)
     private var formatter: FoundationModelFormatter!
     private var groqFormatter: GroqFormatter!
     private var openRouterFormatter: OpenRouterFormatter!
@@ -73,10 +76,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         }
 
         let transcriptionRouter = TranscriptionRouter(settings: formattingSettings, apple: speechService,
-                                                      parakeet: parakeetService)
+                                                      parakeet: parakeetService, hosted: helperService)
         settingsController = SettingsWindowController(
             speechService: speechService,
-            parakeetService: parakeetService,
+            dictationModels: dictationModels,
             transcriptionRouter: transcriptionRouter,
             formatter: formatter,
             groqFormatter: groqFormatter,
@@ -89,8 +92,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
         systemAudioMuter = SystemAudioMuter(settings: formattingSettings, queue: audioQueue)
 
-        // Build the RecorderController: mic → Apple Speech or Parakeet (both on-device) →
-        // optional deterministic cleanup → (terminals: pick replacements) → Foundation Models
+        // Build the RecorderController: mic → Apple Speech or a downloaded model (all
+        // on-device) → optional deterministic cleanup → (terminals: pick replacements) → Foundation Models
         // or a remote provider → paste → save the audio as AAC.
         controller = RecorderController(
             recorder: audioCapture,
@@ -152,10 +155,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
         // Reload the external speech model if it was in use when the app last quit. Until it
         // finishes loading, dictations go to Apple's model.
-        if formattingSettings.transcriptionEngine == .parakeetTDTv3 {
-            Task { [weak self] in
-                await self?.parakeetService.load()
-            }
+        Task { [weak self] in
+            await self?.dictationModels.loadSelected()
         }
 
         requestPermissionsAtLaunch()

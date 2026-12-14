@@ -1,7 +1,7 @@
 # TalkToMyMac
 
 macOS menu-bar dictation app (Swift 6, SwiftPM, macOS 26+). Speech is transcribed on-device
-(Parakeet via FluidAudio, or Apple `SpeechAnalyzer`), optionally cleaned up by a formatter
+(Apple `SpeechAnalyzer`, Parakeet via FluidAudio, or an MLX model), optionally cleaned up by a formatter
 (Foundation Models, Groq, or OpenRouter), and pasted at the cursor.
 
 ## Rules
@@ -24,8 +24,8 @@ macOS menu-bar dictation app (Swift 6, SwiftPM, macOS 26+). Speech is transcribe
   (`Tests/TalkToMyMacCoreTests`), so put testable logic here and keep the app target thin.
 - `Sources/TalkToMyMac` — AppKit/SwiftUI app executable (views, audio, hotkeys, providers).
 - `Sources/Transcriber` — `ttm-transcriber`, a helper that runs one downloaded speech model in its
-  own process for the Compare Models window, so its memory and CPU are measured apart from the
-  app's. Talks JSON lines (`TranscriberMessage` in Core); `make build` puts it in `Contents/Helpers`.
+  own process, for dictation (every model but Apple's and Parakeet v3) and for the Compare Models
+  window, which measures its memory and CPU. Talks JSON lines (`TranscriberMessage` in Core); `make build` puts it in `Contents/Helpers`.
 - `Sources/TranscriberLoop` — the request loop both helpers share.
 - `transcriber-mlx/` — standalone package for `ttm-transcriber-mlx`, the same helper for models that
   run on MLX (Whisper, Qwen3-ASR, …). Needs Xcode's Metal toolchain, so `swift build` and `make build`

@@ -13,7 +13,7 @@ import TalkToMyMacCore
 final class SettingsWindowController: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     private let speechService: SpeechTranscriptionService
-    private let parakeetService: ParakeetTranscriptionService
+    private let dictationModels: DictationModels
     private let transcriptionRouter: TranscriptionRouter
     private let formatter: FoundationModelFormatter
     private let groqFormatter: GroqFormatter
@@ -25,14 +25,14 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let dictionaryEditor: DictionaryEditor
     private let comparison: ModelComparisonWindowController
 
-    init(speechService: SpeechTranscriptionService, parakeetService: ParakeetTranscriptionService,
+    init(speechService: SpeechTranscriptionService, dictationModels: DictationModels,
          transcriptionRouter: TranscriptionRouter,
          formatter: FoundationModelFormatter,
          groqFormatter: GroqFormatter, openRouterFormatter: OpenRouterFormatter,
          settings: FormattingSettings, shortcuts: ShortcutManager, transcriptionStore: TranscriptionStore,
          floatingIndicator: FloatingIndicatorController) {
         self.speechService = speechService
-        self.parakeetService = parakeetService
+        self.dictationModels = dictationModels
         self.transcriptionRouter = transcriptionRouter
         self.formatter = formatter
         self.groqFormatter = groqFormatter
@@ -42,8 +42,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         self.transcriptionStore = transcriptionStore
         self.floatingIndicator = floatingIndicator
         self.comparison = ModelComparisonWindowController(
-            speechService: speechService, settings: settings, transcriptionStore: transcriptionStore,
-            isDictating: { floatingIndicator.model.phase != .idle })
+            speechService: speechService, models: dictationModels, settings: settings,
+            transcriptionStore: transcriptionStore, isDictating: { floatingIndicator.model.phase != .idle })
         self.dictionaryEditor = DictionaryEditor(
             entries: settings.dictionaryEntries,
             generator: FoundationModelEntryGenerator()
@@ -71,7 +71,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         }
 
         let root = SettingsRootView(
-            speechService: speechService, parakeetService: parakeetService,
+            speechService: speechService, dictationModels: dictationModels,
             transcriptionRouter: transcriptionRouter, formatter: formatter,
             groqFormatter: groqFormatter, openRouterFormatter: openRouterFormatter,
             settings: settings, shortcuts: shortcuts,
@@ -112,7 +112,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 @available(macOS 26.0, *)
 private struct SettingsRootView: View {
     let speechService: SpeechTranscriptionService
-    let parakeetService: ParakeetTranscriptionService
+    let dictationModels: DictationModels
     let transcriptionRouter: TranscriptionRouter
     let formatter: FoundationModelFormatter
     let groqFormatter: GroqFormatter
@@ -155,7 +155,7 @@ private struct SettingsRootView: View {
             FormattingView(formatter: formatter, settings: settings)
         case .models:
             ModelsView(groqFormatter: groqFormatter, openRouterFormatter: openRouterFormatter,
-                       parakeetService: parakeetService, settings: settings,
+                       models: dictationModels, settings: settings,
                        onCompare: comparison.showWindow)
         case .transcriptions:
             TranscriptionsView(store: transcriptionStore)

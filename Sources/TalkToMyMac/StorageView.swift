@@ -44,6 +44,7 @@ struct StorageView: View {
             databaseSection
             recordingsSection
             comparisonsSection
+            modelsSection
         }
         .formStyle(.grouped)
         .onAppear(perform: reload)
@@ -56,8 +57,12 @@ struct StorageView: View {
             presenting: pendingPurge
         ) { purge in
             Button(purge.actionTitle, role: .destructive) { perform(purge) }
-        } message: { _ in
-            Text("This can't be undone.")
+        } message: { purge in
+            if case .model(let model) = purge {
+                Text(comparisons.models.deletionMessage(for: model))
+            } else {
+                Text("This can't be undone.")
+            }
         }
     }
 
@@ -67,7 +72,7 @@ struct StorageView: View {
         (recordingCount, recordingBytes) = AudioCapture.recordingsUsage()
         comparisonCount = comparisons.store.runs().count
         comparisonBytes = ComparisonStore.fileSize()
-        comparisons.library.refresh()
+        comparisons.models.library.refresh()
     }
 
     private func perform(_ purge: Purge) {
@@ -79,7 +84,7 @@ struct StorageView: View {
         case .comparisons:
             comparisons.store.deleteAll()
         case .model(let model):
-            comparisons.library.delete(model)
+            comparisons.models.delete(model)
         }
         reload()
     }
@@ -148,14 +153,6 @@ struct StorageView: View {
         }
     }
 
-    /// Models downloaded only for comparing. The dictation model is managed on the Models tab.
-    private var downloadedModels: [ComparisonModel] {
-        ComparisonModel.all.filter {
-            ComparisonModelLibrary.isDeletable($0) && [.ready, .unavailable].contains(comparisons.library.state(of: $0))
-                && ComparisonModelLibrary.isOnDisk($0)
-        }
-    }
-
     private var comparisonsSection: some View {
         Section {
             LabeledContent("Saved comparisons") {
@@ -166,22 +163,30 @@ struct StorageView: View {
                         .disabled(comparisonCount == 0 || comparisons.runner.progress != nil)
                 }
             }
-            ForEach(downloadedModels) { model in
-                LabeledContent(model.name) {
-                    HStack(spacing: 12) {
-                        Text(Self.bytes(ComparisonModelLibrary.sizeOnDisk(model)))
-                            .monospacedDigit()
-                        Button("Delete") { pendingPurge = .model(model) }
-                            .disabled(comparisons.runner.progress != nil)
-                    }
-                }
-            }
         } header: {
             Text("Model Comparisons")
         } footer: {
-            Text("Transcripts and judgements from the Compare Models window, and the models downloaded for it.")
+            Text("Transcripts and judgements from the Compare Models window.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private var modelsSection: some View {
+        if !comparisons.models.library.deletableModels.isEmpty {
+            Section("Speech Models") {
+                ForEach(comparisons.models.library.deletableModels) { model in
+                    LabeledContent(model.name) {
+                        HStack(spacing: 12) {
+                            Text(Self.bytes(ComparisonModelLibrary.sizeOnDisk(model)))
+                                .monospacedDigit()
+                            Button("Delete…") { pendingPurge = .model(model) }
+                                .disabled(!comparisons.models.canDelete(model))
+                        }
+                    }
+                }
+            }
         }
     }
 

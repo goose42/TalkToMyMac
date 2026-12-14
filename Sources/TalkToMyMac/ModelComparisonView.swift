@@ -6,7 +6,7 @@ import TalkToMyMacCore
 @available(macOS 26.0, *)
 struct ModelComparisonView: View {
     let store: ComparisonStore
-    let library: ComparisonModelLibrary
+    let models: DictationModels
     let runner: ComparisonRunner
     let settings: FormattingSettings
     let transcriptionStore: TranscriptionStore
@@ -41,7 +41,7 @@ struct ModelComparisonView: View {
             if case .run(let id) = selection, let run = runs.first(where: { $0.id == id }) {
                 ComparisonResultsView(run: run, store: store, runner: runner).id(id)
             } else {
-                NewComparisonView(library: library, runner: runner, settings: settings,
+                NewComparisonView(models: models, runner: runner, settings: settings,
                                   transcriptionStore: transcriptionStore, onStart: start)
             }
         }
@@ -87,12 +87,14 @@ struct ModelComparisonView: View {
 /// Chooses the two models, and how much of the recordings to replay through both.
 @available(macOS 26.0, *)
 private struct NewComparisonView: View {
-    let library: ComparisonModelLibrary
+    let models: DictationModels
     let runner: ComparisonRunner
     let settings: FormattingSettings
     let transcriptionStore: TranscriptionStore
     /// Returns false if the comparison couldn't be saved.
     let onStart: (ComparisonRun, [ComparisonRecording]) -> Bool
+
+    private var library: ComparisonModelLibrary { models.library }
 
     @State private var modelA: ComparisonModel
     @State private var modelB: ComparisonModel
@@ -103,9 +105,9 @@ private struct NewComparisonView: View {
     @State private var sample: [ComparisonRecording] = []
     @State private var couldNotStart = false
 
-    init(library: ComparisonModelLibrary, runner: ComparisonRunner, settings: FormattingSettings,
+    init(models: DictationModels, runner: ComparisonRunner, settings: FormattingSettings,
          transcriptionStore: TranscriptionStore, onStart: @escaping (ComparisonRun, [ComparisonRecording]) -> Bool) {
-        self.library = library
+        self.models = models
         self.runner = runner
         self.settings = settings
         self.transcriptionStore = transcriptionStore
@@ -181,7 +183,7 @@ private struct NewComparisonView: View {
                 choices("Needs Downloading", models.filter { ![.ready, .unavailable].contains(library.state(of: $0)) })
                 choices("Not in This Build", models.filter { library.state(of: $0) == .unavailable })
             }
-            ModelStatusRow(model: selection.wrappedValue, library: library, canDelete: runner.progress == nil)
+            ModelStatusRow(model: selection.wrappedValue, models: models)
                 .id(selection.wrappedValue)
             if let memory = selection.wrappedValue.memoryBytes,
                selection.wrappedValue.isHeavy(forMemory: Int64(ProcessInfo.processInfo.physicalMemory)) {
@@ -243,9 +245,8 @@ private struct NewComparisonView: View {
 @available(macOS 26.0, *)
 private struct ModelStatusRow: View {
     let model: ComparisonModel
-    let library: ComparisonModelLibrary
-    /// False while a comparison is running, since it may need the files.
-    let canDelete: Bool
+    let models: DictationModels
+    private var library: ComparisonModelLibrary { models.library }
 
     @State private var confirmingDelete = false
 
@@ -257,7 +258,7 @@ private struct ModelStatusRow: View {
                     Label("Ready", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                     if ComparisonModelLibrary.isDeletable(model) {
                         Button("Delete…", role: .destructive) { confirmingDelete = true }
-                            .disabled(!canDelete)
+                            .disabled(!models.canDelete(model))
                     }
                 }
             case .unavailable:
@@ -265,7 +266,7 @@ private struct ModelStatusRow: View {
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
             case .notDownloaded:
-                Button(downloadTitle) { library.download(model) }
+                Button(model.downloadTitle) { library.download(model) }
             case .downloading(let fraction):
                 HStack {
                     ProgressView(value: fraction).frame(width: 140)
@@ -279,14 +280,9 @@ private struct ModelStatusRow: View {
             }
         }
         .confirmationDialog("Delete the \(model.name) model files?", isPresented: $confirmingDelete) {
-            Button("Delete", role: .destructive) { library.delete(model) }
+            Button("Delete", role: .destructive) { models.delete(model) }
         } message: {
-            Text("This frees \(ComparisonModelLibrary.sizeOnDisk(model).formatted(.byteCount(style: .file))). "
-                 + "Saved comparisons are kept, and you can download the model again at any time.")
+            Text(models.deletionMessage(for: model))
         }
-    }
-
-    private var downloadTitle: String {
-        model.downloadBytes.map { "Download (\($0.formatted(.byteCount(style: .file))))" } ?? "Download"
     }
 }
