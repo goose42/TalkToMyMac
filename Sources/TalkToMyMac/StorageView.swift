@@ -1,28 +1,41 @@
 import AppKit
 import SwiftUI
+import TalkToMyMacCore
 
 /// Settings tab showing how much data TalkToMyMac keeps on disk — the transcription
 /// database (per table) and the saved audio recordings — with buttons to purge each.
 @available(macOS 26.0, *)
 struct StorageView: View {
     let store: TranscriptionStore
+    let comparisons: ModelComparisonWindowController
 
     @State private var tables: [TranscriptionStore.TableUsage] = []
     @State private var databaseBytes: Int64 = 0
     @State private var recordingCount = 0
     @State private var recordingBytes: Int64 = 0
+    @State private var comparisonBytes: Int64 = 0
+    @State private var comparisonCount = 0
     @State private var pendingPurge: Purge?
 
     /// A destructive action awaiting confirmation.
     private enum Purge: Identifiable {
         case tables([TranscriptionStore.Table])
         case recordings
+        case comparisons
+        case model(ComparisonModel)
 
         var id: String {
             switch self {
             case .tables(let tables): return tables.map(\.rawValue).joined(separator: ",")
             case .recordings:         return "recordings"
+            case .comparisons:        return "comparisons"
+            case .model(let model):   return model.id
             }
+        }
+
+        var actionTitle: String {
+            if case .model = self { return "Delete" }
+            return "Purge"
         }
     }
 
@@ -30,6 +43,7 @@ struct StorageView: View {
         Form {
             databaseSection
             recordingsSection
+            comparisonsSection
         }
         .formStyle(.grouped)
         .onAppear(perform: reload)
@@ -41,7 +55,7 @@ struct StorageView: View {
             isPresented: Binding(get: { pendingPurge != nil }, set: { if !$0 { pendingPurge = nil } }),
             presenting: pendingPurge
         ) { purge in
-            Button("Purge", role: .destructive) { perform(purge) }
+            Button(purge.actionTitle, role: .destructive) { perform(purge) }
         } message: { _ in
             Text("This can't be undone.")
         }
@@ -51,6 +65,9 @@ struct StorageView: View {
         tables = store.tableUsage()
         databaseBytes = store.fileSize()
         (recordingCount, recordingBytes) = AudioCapture.recordingsUsage()
+        comparisonCount = comparisons.store.runs().count
+        comparisonBytes = ComparisonStore.fileSize()
+        comparisons.library.refresh()
     }
 
     private func perform(_ purge: Purge) {
@@ -59,6 +76,10 @@ struct StorageView: View {
             store.purge(tables)
         case .recordings:
             AudioCapture.purgeRecordings()
+        case .comparisons:
+            comparisons.store.deleteAll()
+        case .model(let model):
+            comparisons.library.delete(model)
         }
         reload()
     }
@@ -127,6 +148,42 @@ struct StorageView: View {
         }
     }
 
+    /// Models downloaded only for comparing. The dictation model is managed on the Models tab.
+    private var downloadedModels: [ComparisonModel] {
+        ComparisonModel.all.filter {
+            ComparisonModelLibrary.isDeletable($0) && comparisons.library.state(of: $0) == .ready
+        }
+    }
+
+    private var comparisonsSection: some View {
+        Section {
+            LabeledContent("Saved comparisons") {
+                HStack(spacing: 12) {
+                    Text("\(comparisonCount.formatted()) · \(Self.bytes(comparisonBytes))")
+                        .monospacedDigit()
+                    Button("Purge") { pendingPurge = .comparisons }
+                        .disabled(comparisonCount == 0 || comparisons.runner.progress != nil)
+                }
+            }
+            ForEach(downloadedModels) { model in
+                LabeledContent(model.name) {
+                    HStack(spacing: 12) {
+                        Text(Self.bytes(ComparisonModelLibrary.sizeOnDisk(model)))
+                            .monospacedDigit()
+                        Button("Delete") { pendingPurge = .model(model) }
+                            .disabled(comparisons.runner.progress != nil)
+                    }
+                }
+            }
+        } header: {
+            Text("Model Comparisons")
+        } footer: {
+            Text("Transcripts and judgements from the Compare Models window, and the models downloaded for it.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
     // MARK: Formatting
 
     private func title(of table: TranscriptionStore.Table) -> String {
@@ -146,6 +203,10 @@ struct StorageView: View {
             return "Purge all \(tables.map { title(of: $0).lowercased() }.joined(separator: ", "))?"
         case .recordings:
             return "Delete \(recordingCount) audio recording\(recordingCount == 1 ? "" : "s") (\(Self.bytes(recordingBytes)))?"
+        case .comparisons:
+            return "Purge all saved model comparisons?"
+        case .model(let model):
+            return "Delete the \(model.name) model files?"
         }
     }
 

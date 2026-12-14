@@ -6,6 +6,8 @@ INSTALL_DIR = /Applications
 INSTALLED_APP = $(INSTALL_DIR)/$(APP_NAME).app
 SWIFT_BUILD_DIR = .build/release
 SWIFT_BINARY = $(SWIFT_BUILD_DIR)/$(APP_NAME)
+# Runs models for the Compare Models window in a process of their own.
+HELPER = ttm-transcriber
 CODESIGN_IDENTIFIER = com.talktomymac.dictate
 ICON_SOURCE = Resources/AppIcon.png
 ICON_ICNS = build/AppIcon.icns
@@ -26,16 +28,20 @@ build: $(ICON_ICNS)
 	swift build -c release
 	@mkdir -p $(APP_BUNDLE)/Contents/MacOS
 	@mkdir -p $(APP_BUNDLE)/Contents/Resources
+	@mkdir -p $(APP_BUNDLE)/Contents/Helpers
 	@cp Info.plist $(APP_BUNDLE)/Contents/Info.plist
 	@cp $(ICON_ICNS) $(APP_BUNDLE)/Contents/Resources/AppIcon.icns
 	@cp $(SWIFT_BINARY) $(APP_BUNDLE)/Contents/MacOS/$(APP_NAME)
+	@cp $(SWIFT_BUILD_DIR)/$(HELPER) $(APP_BUNDLE)/Contents/Helpers/$(HELPER)
 ifeq ($(strip $(SIGN_ID)),)
 	@echo "⚠️  No \"TalkToMyMac Dev\" signing identity found — falling back to ad-hoc signing."
 	@echo "   Permissions (Microphone, Accessibility) will be revoked on every rebuild."
 	@echo "   Run 'make setup-signing' once to fix this permanently."
+	@codesign --force --sign - --identifier $(CODESIGN_IDENTIFIER).transcriber $(APP_BUNDLE)/Contents/Helpers/$(HELPER)
 	@codesign --force --sign - --identifier $(CODESIGN_IDENTIFIER) $(APP_BUNDLE)
 else
 	@echo "Signing $(APP_BUNDLE) with identity $(SIGN_ID)…"
+	@codesign --force --sign $(SIGN_ID) --identifier $(CODESIGN_IDENTIFIER).transcriber $(APP_BUNDLE)/Contents/Helpers/$(HELPER)
 	@codesign --force --sign $(SIGN_ID) --identifier $(CODESIGN_IDENTIFIER) $(APP_BUNDLE)
 endif
 	@echo "Built $(APP_BUNDLE)"

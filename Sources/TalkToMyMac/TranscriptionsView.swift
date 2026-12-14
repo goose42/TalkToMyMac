@@ -302,7 +302,7 @@ private struct TranscriptionDetailView: View {
 
 /// Play/pause, a scrubber, and the position within the recording.
 @available(macOS 26.0, *)
-private struct RecordingRow: View {
+struct RecordingRow: View {
     let player: RecordingPlayer
 
     var body: some View {

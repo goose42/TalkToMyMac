@@ -63,6 +63,17 @@ let package = Package(
             ]
         ),
 
+        // Helper that runs one downloaded speech model in its own process for the Compare
+        // Models window, so its memory and CPU can be measured apart from the app's.
+        .executableTarget(
+            name: "ttm-transcriber",
+            dependencies: [
+                "TalkToMyMacCore",
+                .product(name: "FluidAudio", package: "FluidAudio"),
+            ],
+            path: "Sources/Transcriber"
+        ),
+
         // Unit tests for core logic
         .testTarget(
             name: "TalkToMyMacCoreTests",

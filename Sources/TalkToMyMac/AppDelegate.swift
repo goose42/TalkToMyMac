@@ -161,10 +161,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         requestPermissionsAtLaunch()
     }
 
-    /// Clicking the Dock icon (shown only while Settings is open) brings Settings back, even
+    /// Clicking the Dock icon (shown only while a window is open) brings the window back, even
     /// when it's minimized.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        settingsController.showWindow()
+        settingsController.reopen()
         return false
     }
 

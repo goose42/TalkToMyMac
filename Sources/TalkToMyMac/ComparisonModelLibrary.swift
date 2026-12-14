@@ -1,0 +1,113 @@
+import Foundation
+import Observation
+import TalkToMyMacCore
+
+/// The downloaded models the Compare Models window can run. Nothing is downloaded until
+/// `download` is called.
+@MainActor
+@Observable
+final class ComparisonModelLibrary {
+    enum State: Equatable {
+        case notDownloaded
+        case downloading(Double)
+        case ready
+        case failed(String)
+    }
+
+    private var states: [String: State] = [:]
+    @ObservationIgnored private var downloads: [String: Task<Void, Never>] = [:]
+
+    init() { refresh() }
+
+    func state(of model: ComparisonModel) -> State { states[model.id] ?? .notDownloaded }
+
+    /// Re-reads what's on disk; the dictation model's files are also managed from Settings.
+    func refresh() {
+        for model in ComparisonModel.all where downloads[model.id] == nil {
+            let isReady = Self.isOnDisk(model)
+            if case .failed = states[model.id], !isReady { continue }
+            states[model.id] = isReady ? .ready : .notDownloaded
+        }
+    }
+
+    func download(_ model: ComparisonModel) {
+        guard downloads[model.id] == nil, let directory = Self.directory(of: model) else { return }
+        states[model.id] = .downloading(0)
+        downloads[model.id] = Task {
+            let result = await Self.fetch(model, to: directory) { [weak self] in
+                self?.states[model.id] = .downloading($0)
+            }
+            downloads[model.id] = nil
+            switch result {
+            case .success: states[model.id] = Self.isOnDisk(model) ? .ready : .failed("The download is incomplete.")
+            case .failure(let error): states[model.id] = Task.isCancelled ? .notDownloaded : .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    func cancelDownload(of model: ComparisonModel) { downloads[model.id]?.cancel() }
+
+    func delete(_ model: ComparisonModel) {
+        guard downloads[model.id] == nil, Self.isDeletable(model), let directory = Self.directory(of: model) else { return }
+        do {
+            try FileManager.default.removeItem(at: directory)
+            states[model.id] = .notDownloaded
+        } catch {
+            states[model.id] = .failed("Couldn't delete the model files: \(error.localizedDescription)")
+        }
+    }
+
+    // MARK: Files
+
+    /// The dictation model's files belong to Settings → Models, so they're only deleted there.
+    static func isDeletable(_ model: ComparisonModel) -> Bool {
+        model.folderName != nil && model != .parakeetV3
+    }
+
+    static func directory(of model: ComparisonModel) -> URL? {
+        model.folderName.map {
+            ParakeetTranscriptionService.modelDirectory.deletingLastPathComponent()
+                .appendingPathComponent($0, isDirectory: true)
+        }
+    }
+
+    static func sizeOnDisk(_ model: ComparisonModel) -> Int64 {
+        guard let directory = directory(of: model) else { return 0 }
+        let keys: Set<URLResourceKey> = [.totalFileAllocatedSizeKey]
+        let files = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: Array(keys))
+        return (files?.compactMap { try? ($0 as? URL)?.resourceValues(forKeys: keys).totalFileAllocatedSize } ?? [])
+            .reduce(0) { $0 + Int64($1) }
+    }
+
+    private static func isOnDisk(_ model: ComparisonModel) -> Bool {
+        guard let directory = directory(of: model) else { return true }
+        let files = FileManager.default
+        return !files.fileExists(atPath: partialMarker(for: directory).path) && model.requiredFiles.allSatisfy {
+            files.fileExists(atPath: directory.appendingPathComponent($0).path)
+        }
+    }
+
+    /// Exists while a download is unfinished, since a folder can look complete before it is.
+    private static func partialMarker(for directory: URL) -> URL {
+        directory.deletingLastPathComponent().appendingPathComponent(".\(directory.lastPathComponent).partial")
+    }
+
+    private static func fetch(_ model: ComparisonModel, to directory: URL,
+                              progress: @MainActor (Double) -> Void) async -> Result<Void, Error> {
+        let files = FileManager.default
+        let marker = partialMarker(for: directory)
+        do {
+            try files.createDirectory(at: directory.deletingLastPathComponent(), withIntermediateDirectories: true)
+            files.createFile(atPath: marker.path, contents: nil)
+            let helper = try TranscriberHelper()
+            defer { helper.stop() }
+            try await helper.download(model, to: directory, progress: progress)
+            try files.removeItem(at: marker)
+            return .success(())
+        } catch {
+            try? files.removeItem(at: directory)
+            try? files.removeItem(at: marker)
+            return .failure(error)
+        }
+    }
+}

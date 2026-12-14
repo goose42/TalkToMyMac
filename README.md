@@ -112,6 +112,9 @@ Open Settings from the menu bar item (⌘,) to:
   is required, except for F1–F20 and Fn on its own (push to talk only). macOS can't detect clashes with other apps' shortcuts,
   so if one doesn't respond, something else probably owns it — pick another.
 - Check on-device Speech model status and trigger a download.
+- Compare two speech models on a random sample of your own recordings (Models → Compare Models…):
+  differences are highlighted, you judge which is right without seeing the names, and speed,
+  memory, CPU, GPU and energy are measured. Models are downloaded only when you ask.
 - Enable deterministic cleanup: a model-free pass that drops fillers ("um"), self-corrections
   and stutters, turns spoken punctuation, numbers and "write an email to…" into text. It runs
   before LLM formatting, or on its own. The dictionary's sounds-like fixes always run, also

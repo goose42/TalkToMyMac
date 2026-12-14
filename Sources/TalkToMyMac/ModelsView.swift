@@ -10,6 +10,8 @@ struct ModelsView: View {
     let openRouterFormatter: OpenRouterFormatter
     let parakeetService: ParakeetTranscriptionService
     @Bindable var settings: FormattingSettings
+    /// Opens the Compare Models window.
+    let onCompare: () -> Void
 
     @State private var confirmingDelete = false
     @State private var path: [ProviderConfigurationRoute] = []
@@ -145,6 +147,10 @@ struct ModelsView: View {
                 }
             } message: {
                 Text("Dictation will use Apple's speech model. You can download Parakeet again at any time.")
+            }
+
+            LabeledContent("Compare models on your recordings") {
+                Button("Compare Models…", action: onCompare)
             }
         } header: {
             Text("Speech-to-Text")
