@@ -11,6 +11,8 @@ under 4B parameters and run on Apple silicon.
 - Seven more models: Whisper Large v2, v3 and v3 Turbo, Qwen3-ASR 1.7B, Cohere Transcribe, Parakeet
   RNNT 1.1B, Granite Speech 5.0 2B. They download only on request.
 - The model menu is grouped into Ready to Use, Needs Downloading and Not in This Build.
+- A downloaded model can be deleted from the Compare Models window, not only from Settings → Storage,
+  where the user didn't find it.
 - A warning when a model would use over half of the Mac's memory.
 - Compare is unavailable with Automatic language when Cohere is chosen, as it can't detect one.
 - `make transcriber-mlx` builds the optional helper; `make build` includes it if it exists.
