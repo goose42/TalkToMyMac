@@ -266,15 +266,20 @@ private struct SettingsView: View {
 
             Section {
                 Toggle("Paste at cursor after dictation", isOn: $settings.autoPasteEnabled)
+                Toggle("Match the sentence around the cursor", isOn: $settings.fitToSentence)
+                    .disabled(!settings.autoPasteEnabled)
                 Toggle("Suggest dictionary words from my edits", isOn: $settings.learnFromEdits)
                     .disabled(!settings.autoPasteEnabled)
             } header: {
                 Text("Delivery")
             } footer: {
-                Text("If you fix a mis-heard word right after dictating it, the recording indicator offers to "
+                Text("Dictating into the middle of a sentence leaves out the capital letter and period, and adds "
+                     + "missing spaces. The text around the cursor is read just before pasting.\n\n"
+                     + "If you fix a mis-heard word right after dictating it, the recording indicator offers to "
                      + "add it to your dictionary. The text box you dictated into is read for up to twice as "
-                     + "long as you spoke (at least 30 seconds). Its text stays on this Mac and isn’t saved. "
-                     + "Doesn’t work in some apps, including Chrome, Zed and terminals.")
+                     + "long as you spoke (at least 30 seconds).\n\n"
+                     + "For both, the text stays on this Mac and isn’t saved. They don’t work in some "
+                     + "apps, including Chrome, Zed and terminals.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

@@ -20,6 +20,7 @@ public class RecorderController: @unchecked Sendable {
     private let cleaner: TextCleaning?
     private let reviewer: TranscriptReviewing?
     private let formatter: TextFormatting?
+    private let fitter: CursorFitting?
     private let outputSink: OutputDelivering?
     private let denoiser: AudioDenoising?
     private let systemAudio: SystemAudioMuting?
@@ -33,6 +34,7 @@ public class RecorderController: @unchecked Sendable {
         cleaner: TextCleaning? = nil,
         reviewer: TranscriptReviewing? = nil,
         formatter: TextFormatting? = nil,
+        fitter: CursorFitting? = nil,
         outputSink: OutputDelivering? = nil,
         denoiser: AudioDenoising? = nil,
         systemAudio: SystemAudioMuting? = nil,
@@ -45,6 +47,7 @@ public class RecorderController: @unchecked Sendable {
         self.cleaner = cleaner
         self.reviewer = reviewer
         self.formatter = formatter
+        self.fitter = fitter
         self.outputSink = outputSink
         self.denoiser = denoiser
         self.systemAudio = systemAudio
@@ -140,7 +143,7 @@ public class RecorderController: @unchecked Sendable {
         return .success(())
     }
 
-    /// Process recorded audio through the pipeline: denoise → transcribe → clean → review → format → deliver
+    /// Process recorded audio through the pipeline: denoise → transcribe → clean → review → format → fit → deliver
     /// → archive. Returns the raw and final text plus step timings, or nil if any required step fails.
     @discardableResult
     public func processRecording(samples: [Float], sampleRate: Double) async -> PipelineResult? {
@@ -195,7 +198,10 @@ public class RecorderController: @unchecked Sendable {
             formattingDuration = clock.now - formatStart
         }
         let formattedText = outcome?.text
-        let finalText = formattedText ?? cleanText
+        var finalText = formattedText ?? cleanText
+
+        // 4b. Fit to the text around the cursor (optional)
+        if !cancelled, let fitter { finalText = await fitter.fit(finalText) }
 
         // 5. Deliver (optional — failure is non-fatal)
         if !cancelled, let sink = outputSink {

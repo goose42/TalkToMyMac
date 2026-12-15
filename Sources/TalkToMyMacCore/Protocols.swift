@@ -94,6 +94,12 @@ public extension TextFormatting {
     func endWarming() {}
 }
 
+/// Adjusts a finished dictation to the text around the cursor, just before it's delivered.
+public protocol CursorFitting: AnyObject {
+    /// `text` adjusted to fit, or unchanged if the surrounding text can't be read.
+    func fit(_ text: String) async -> String
+}
+
 /// Output delivery (clipboard, text field injection, etc.).
 public protocol OutputDelivering: AnyObject {
     func deliver(text: String) throws

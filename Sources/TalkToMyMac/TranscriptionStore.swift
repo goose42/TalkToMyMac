@@ -225,6 +225,8 @@ final class TranscriptionStore {
         // Shared with the archived recording, which is saved under the same ID.
         let id = result.recordingID.uuidString
         let timestamp = Date().timeIntervalSince1970
+        // Without the spaces that fitted it to its neighbours where it was pasted.
+        let finalText = result.finalText.trimmingCharacters(in: .whitespaces)
 
         guard sqlite3_exec(db, "BEGIN;", nil, nil, nil) == SQLITE_OK else {
             print("[TranscriptionStore] Begin failed: \(errorMessage)")
@@ -242,7 +244,7 @@ final class TranscriptionStore {
             )
             && execute(
                 "INSERT INTO formatted_transcriptions (id, timestamp, text) VALUES (?, ?, ?);",
-                [.text(id), .real(timestamp), .text(result.finalText)]
+                [.text(id), .real(timestamp), .text(finalText)]
             )
             && execute(
                 """
@@ -288,7 +290,7 @@ final class TranscriptionStore {
         return TranscriptionRecord(
             id: id,
             timestamp: Date(timeIntervalSince1970: timestamp),
-            text: result.finalText
+            text: finalText
         )
     }
 

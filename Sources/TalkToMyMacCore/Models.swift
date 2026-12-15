@@ -71,7 +71,7 @@ public struct PipelineResult: Equatable, Sendable {
     /// What deterministic cleanup turned `rawText` into; nil if cleanup didn't run.
     public let cleanedText: String?
     /// What was delivered: the LLM's output, or the cleaned (else raw) text if formatting
-    /// was off or failed.
+    /// was off or failed, then fitted to the text around the cursor.
     public let finalText: String
     /// Whether `finalText` actually came from the LLM.
     public let llmApplied: Bool
