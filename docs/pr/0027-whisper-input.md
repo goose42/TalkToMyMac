@@ -1,6 +1,6 @@
 # #0027 — Add settings for dictating in a whisper
 
-- Branch: `jv.whisper-input` · Merged: not yet · Commits: `473abf3`
+- Branch: `jv.whisper-input` · Merged: 2026-12-15 · Commits: `473abf3`
 
 ## Why
 The user wants to dictate in a whisper. The app passed microphone samples to the speech model with no
@@ -39,9 +39,9 @@ start of each recording (the boost, when it's processed):
   48 kHz audio in about 0.02 s (measured before the -35 dBFS and eight-frame checks were added).
 - A read-only check found the MacBook Pro's built-in microphone has a settable input volume; an iPhone
   microphone had none.
+- The user tried it by hand and reported that it works; which toggles and microphones were covered isn't recorded.
 
 ## Follow-ups / known gaps
-- Not tried in the running app or on real whispers. Raising and restoring the input volume is untested.
 - The -35 dBFS cutoff (`AudioLeveler.quietThreshold`) is an estimate.
 - A crash mid-recording leaves the microphone's input volume at full.
 - Compare Models and the pronunciation recorder use unboosted audio.
