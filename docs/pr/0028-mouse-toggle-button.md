@@ -1,6 +1,6 @@
 # #0028 — Start and stop dictation with a mouse button
 
-- Branch: `jv.mouse-toggle-button` · Merged: not yet · Commits: `647b6c6`
+- Branch: `jv.mouse-toggle-button` · Merged: 2026-12-15 · Commits: `647b6c6`
 
 ## Why
 The user wanted a second trigger for the start/stop toggle: a button on their Bluetooth mouse.
