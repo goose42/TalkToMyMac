@@ -142,6 +142,9 @@ Open Settings from the menu bar item (⌘,) to:
   capital letter and final period, and adds any missing spaces. Turn it off in General.
 - Learn from your edits: fix a mis-heard word right after dictating it, and the floating indicator
   offers to add it to the dictionary. Turn it off in General.
+- Dictate in a whisper: boost quiet speech before it's transcribed, turn the microphone's input
+  volume up while recording, and make the waveform more sensitive. Each is off until you turn it
+  on in Audio.
 - Enable/disable LLM formatting and pick a preset (Clean Up, Verbatim, Email, Code Comment,
   or a fully custom system prompt).
 - Enable/disable auto-paste at the cursor.

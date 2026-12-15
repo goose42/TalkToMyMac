@@ -177,7 +177,7 @@ final class MockDenoiser: AudioDenoising {
         self.denoiseResult = result
     }
 
-    func denoise(samples: [Float]) -> [Float] {
+    func denoise(samples: [Float], sampleRate: Double) -> [Float] {
         denoiseCallCount += 1
         lastSamples = samples
         return denoiseResult ?? samples

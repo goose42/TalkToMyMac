@@ -23,6 +23,7 @@ final class AudioCapture: AudioRecording, @unchecked Sendable {
     private let queue: AudioWorkQueue
     private var session: AVCaptureSession?
     private let sink = SampleSink()
+    private let inputVolume = InputVolumeBooster()
     private let recordingFlag = Mutex(false)
     var isRecording: Bool { recordingFlag.withLock { $0 } }
     private let logger = Logger(subsystem: "com.talktomymac.dictate", category: "AudioCapture")
@@ -40,6 +41,12 @@ final class AudioCapture: AudioRecording, @unchecked Sendable {
 
     /// Whether to use only the built-in microphone, read at the start of each recording.
     var builtInOnly: () -> Bool = { false }
+
+    /// Whether to turn the microphone's input volume up while recording, read at the start of each.
+    var raiseInputVolume: () -> Bool = { false }
+
+    /// The loudness span `onLevels` reports, read at the start of each recording.
+    var meterRange: () -> MeterRange = { .standard }
 
     /// Receives normalised (0…1) input levels while recording, roughly 30 per second, for
     /// the live waveform. Called on the audio thread — hop to the main queue before UI work.
@@ -160,10 +167,12 @@ final class AudioCapture: AudioRecording, @unchecked Sendable {
         }
         session.addInput(input)
         session.addOutput(output)
-        sink.reset(onLevels: onLevels)
+        sink.reset(onLevels: onLevels, meterRange: meterRange())
         output.setSampleBufferDelegate(sink, queue: sampleQueue)
         session.startRunning()
         self.session = session
+        // Once capture is running, so a slow device can't delay the first words.
+        if raiseInputVolume() { inputVolume.raise(deviceUID: device.uniqueID) }
         let requested = startRequestedAt.withLock { $0 }
         logger.notice("Capture session running on \(device.localizedName, privacy: .public), \(Int((ProcessInfo.processInfo.systemUptime - requested) * 1000)) ms after key press")
     }
@@ -171,9 +180,16 @@ final class AudioCapture: AudioRecording, @unchecked Sendable {
     private func stopCapture() {
         session?.stopRunning()
         session = nil
+        inputVolume.restore()
         // Let buffers already handed to the delegate finish before sealing the recording.
         sampleQueue.sync {}
         sink.seal()
+    }
+
+    /// Puts the input volume back and waits, for quitting mid-recording: the process may exit
+    /// before the queue runs.
+    func restoreInputVolumeBlocking() {
+        queue.sync { inputVolume.restore() }
     }
 
     /// Throws away the most recent (already stopped) recording. It was never written to
@@ -189,11 +205,12 @@ final class AudioCapture: AudioRecording, @unchecked Sendable {
             var sampleRate: Double = 0
             var finished: [Float]?
             var onLevels: (@Sendable ([Float]) -> Void)?
+            var meterRange = MeterRange.standard
         }
         private let state = Mutex(State())
 
-        func reset(onLevels: (@Sendable ([Float]) -> Void)?) {
-            state.withLock { $0 = State(onLevels: onLevels) }
+        func reset(onLevels: (@Sendable ([Float]) -> Void)?, meterRange: MeterRange) {
+            state.withLock { $0 = State(onLevels: onLevels, meterRange: meterRange) }
         }
 
         func seal() {
@@ -220,24 +237,12 @@ final class AudioCapture: AudioRecording, @unchecked Sendable {
             }
             guard status == kCMBlockBufferNoErr, !samples.isEmpty else { return }
             let chunk = max(Int(asbd.mSampleRate / 30), 1)
-            let levels = AudioCapture.levels(of: samples, chunkSize: chunk)
-            let onLevels = state.withLock { state -> (@Sendable ([Float]) -> Void)? in
+            let (onLevels, meterRange) = state.withLock { state in
                 state.sampleRate = asbd.mSampleRate
                 state.samples.append(contentsOf: samples)
-                return state.onLevels
+                return (state.onLevels, state.meterRange)
             }
-            onLevels?(levels)
-        }
-    }
-
-    /// RMS level of each `chunkSize` run of samples, mapped from -50…-10 dBFS onto 0…1
-    /// (roughly silence to loud speech).
-    fileprivate static func levels(of samples: [Float], chunkSize: Int) -> [Float] {
-        stride(from: 0, to: samples.count, by: chunkSize).map { start in
-            let chunk = samples[start..<min(start + chunkSize, samples.count)]
-            let meanSquare = chunk.reduce(0) { $0 + $1 * $1 } / Float(chunk.count)
-            let db = 10 * log10(max(meanSquare, 1e-12))
-            return min(max((db + 50) / 40, 0), 1)
+            onLevels?(meterRange.levels(of: samples, chunkSize: chunk))
         }
     }
 }

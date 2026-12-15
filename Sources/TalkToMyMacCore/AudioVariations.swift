@@ -64,7 +64,7 @@ public enum AudioVariations {
 }
 
 /// A direct-form-I biquad filter.
-private struct Biquad {
+struct Biquad {
     let b0, b1, b2, a1, a2: Double
 
     static func lowPass(cutoff: Double, sampleRate: Double) -> Biquad {

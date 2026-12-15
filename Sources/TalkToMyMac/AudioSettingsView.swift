@@ -2,7 +2,7 @@ import CoreAudio
 import SwiftUI
 import TalkToMyMacCore
 
-/// The Audio settings tab: which microphone to record from, and what happens to the Mac's
+/// The Audio settings tab: which microphone to record from, help for whispering, and what happens to the Mac's
 /// sound output while dictating, and on which output devices.
 @available(macOS 26.0, *)
 struct AudioSettingsView: View {
@@ -39,6 +39,22 @@ struct AudioSettingsView: View {
                 Text("When Bluetooth headphones connect, your Mac usually switches to their "
                      + "microphone, which tends to sound worse. Pick a microphone to always record "
                      + "from it instead; if it isn't connected, the system default is used.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Toggle("Boost quiet speech", isOn: $settings.boostQuietSpeech)
+                Toggle("Raise microphone input volume", isOn: $settings.raiseInputVolume)
+                Toggle("More sensitive waveform", isOn: $settings.sensitiveWaveform)
+            } header: {
+                Text("Whispering")
+            } footer: {
+                Text("Boost amplifies quiet recordings before they're transcribed and leaves "
+                     + "normal speech alone. Raising the input volume turns your microphone all the "
+                     + "way up while you dictate, then puts it back; speaking loudly may distort, and "
+                     + "some microphones don't support it. The sensitive waveform only changes "
+                     + "what you see.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
