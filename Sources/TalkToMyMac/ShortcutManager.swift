@@ -4,8 +4,8 @@ import Observation
 import OSLog
 import TalkToMyMacCore
 
-/// Owns the two user-configurable dictation shortcuts (push-to-talk and toggle), persists
-/// them, keeps them registered as global hotkeys, and turns key presses into
+/// Owns the user-configurable dictation shortcuts (push-to-talk, toggle, and an optional mouse
+/// button that also toggles), persists them, keeps them registered globally, and turns presses into
 /// `ShortcutEvent`s for `RecorderController`.
 @MainActor
 @Observable
@@ -17,6 +17,8 @@ final class ShortcutManager {
 
     private(set) var holdShortcut: GlobalShortcut
     private(set) var toggleShortcut: GlobalShortcut
+    /// A second way to toggle, if the user has set one.
+    private(set) var toggleMouseButton: MouseButtonShortcut?
 
     /// Why a shortcut couldn't be registered, shown next to it in Settings.
     ///
@@ -25,6 +27,7 @@ final class ShortcutManager {
     /// to enumerate other apps' global shortcuts (verified empirically).
     private(set) var holdError: String?
     private(set) var toggleError: String?
+    private(set) var mouseButtonError: String?
 
     /// Receives every shortcut event, on the main actor.
     @ObservationIgnored var onEvent: ((ShortcutEvent) -> Void)?
@@ -32,6 +35,7 @@ final class ShortcutManager {
     @ObservationIgnored private let hotkeys = HotkeyCenter()
     /// Backend for shortcuts involving Fn, which Carbon hotkeys can't express.
     @ObservationIgnored private let fnMonitor = FunctionKeyMonitor()
+    @ObservationIgnored private let mouseMonitor = MouseButtonMonitor()
     @ObservationIgnored private var isSuspended = false
     @ObservationIgnored private var escapeActive = false
     @ObservationIgnored private let logger = Logger(subsystem: "com.talktomymac.dictate", category: "Shortcuts")
@@ -45,26 +49,32 @@ final class ShortcutManager {
     private enum Keys {
         static let hold = "holdShortcut"
         static let toggle = "toggleShortcut"
+        static let mouseButton = "toggleMouseButton"
     }
 
     init() {
         holdShortcut = Self.load(Keys.hold) ?? .defaultHold
         toggleShortcut = Self.load(Keys.toggle) ?? .defaultToggle
+        toggleMouseButton = (UserDefaults.standard.object(forKey: Keys.mouseButton) as? Int)
+            .flatMap(MouseButtonShortcut.init(buttonNumber:))
         fnMonitor.onEvent = { [weak self] in self?.onEvent?($0) }
+        mouseMonitor.onPress = { [weak self] in self?.onEvent?(.togglePressed) }
     }
 
     /// Registers the saved shortcuts. Call once at launch.
     func start() {
         registerSlot(.hold)
         registerSlot(.toggle)
+        registerMouseButton()
     }
 
     /// Retries any shortcut that failed to register — call when Accessibility is granted,
-    /// since Fn shortcuts can't be installed until then.
+    /// since Fn shortcuts and the mouse button can't be installed until then.
     func retryFailedRegistrations() {
         guard !isSuspended else { return }
         if holdError != nil { registerSlot(.hold) }
         if toggleError != nil { registerSlot(.toggle) }
+        if mouseButtonError != nil { registerMouseButton() }
     }
 
     /// Validates, registers, and persists a new shortcut for `slot`. On failure the
@@ -88,6 +98,21 @@ final class ShortcutManager {
         return nil
     }
 
+    /// Registers and persists the mouse button that also toggles, or removes it if nil. On
+    /// failure the previous button stays in place and the returned message explains why.
+    @discardableResult
+    func updateMouseButton(to button: MouseButtonShortcut?) -> String? {
+        let previous = toggleMouseButton
+        toggleMouseButton = button
+        if !isSuspended, let message = registerMouseButton() {
+            toggleMouseButton = previous
+            registerMouseButton()
+            return message
+        }
+        UserDefaults.standard.set(button?.buttonNumber, forKey: Keys.mouseButton)
+        return nil
+    }
+
     /// Temporarily releases every hotkey. Used while the Settings shortcut recorder is
     /// listening: a registered global hotkey is consumed before the Settings window ever
     /// sees it, so without this, re-pressing the current combo to re-bind it would start
@@ -97,6 +122,7 @@ final class ShortcutManager {
         isSuspended = true
         hotkeys.unregisterAll()
         fnMonitor.stop()
+        mouseMonitor.stop()
     }
 
     func resume() {
@@ -104,6 +130,7 @@ final class ShortcutManager {
         isSuspended = false
         registerSlot(.hold)
         registerSlot(.toggle)
+        registerMouseButton()
         if escapeActive { registerEscape() }
     }
 
@@ -175,6 +202,19 @@ final class ShortcutManager {
         }
 
         return (status == noErr) ? nil : Self.describe(status)
+    }
+
+    @discardableResult
+    private func registerMouseButton() -> String? {
+        mouseButtonError = nil
+        guard let toggleMouseButton else {
+            mouseMonitor.stop()
+            return nil
+        }
+        if !mouseMonitor.start(toggleMouseButton) {
+            mouseButtonError = "Mouse buttons need Accessibility permission (Privacy & Security → Accessibility)."
+        }
+        return mouseButtonError
     }
 
     private func registerEscape() {
