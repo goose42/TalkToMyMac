@@ -36,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     private var groqFormatter: GroqFormatter!
     private var openRouterFormatter: OpenRouterFormatter!
     private var pasteDelivery: PasteDelivery!
+    private let editWatcher = PasteEditWatcher()
     private let shortcuts = ShortcutManager()
     private var settingsController: SettingsWindowController!
     private let transcriptionStore = TranscriptionStore()
@@ -63,6 +64,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         floatingIndicator = FloatingIndicatorController()
         floatingIndicator.rewritePaste = { [weak self] old, new in
             self?.pasteDelivery.replaceLastPaste(old, with: new) ?? false
+        }
+        editWatcher.onCorrections = { [weak self] in self?.offerCorrections($0) }
+        floatingIndicator.answerSuggestion = { [weak self] correction, add in
+            if add {
+                self?.settingsController.learn(correction)
+            } else {
+                self?.formattingSettings.ignoredCorrections.insert(correction.key)
+            }
         }
         floatingIndicator.copyLastTranscript = { [weak self] in self?.copyLastDictation() }
         floatingIndicator.toggleRecording = { [weak self] in self?.toggleRecording() }
@@ -404,6 +413,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                 print("[Pipeline] Transcript: \(result.finalText)")
                 self.transcriptionStore.insert(result, audioSeconds: duration)
                 self.offerReplacementReview(for: result)
+                self.watchForCorrections(to: result, audioSeconds: duration)
             } else {
                 print("[Pipeline] Transcription returned nil (model not ready or empty result)")
             }
@@ -422,6 +432,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         floatingIndicator.showReview(review)
     }
 
+    /// If `result` was just pasted, follows the text box for a while so a word the user fixes
+    /// there can be offered for the dictionary.
+    private func watchForCorrections(to result: PipelineResult, audioSeconds: TimeInterval) {
+        guard formattingSettings.learnFromEdits, floatingIndicator.isVisible, !TerminalApps.isFrontmost,
+              let paste = pasteDelivery.lastPaste, paste.text == result.finalText else { return }
+        editWatcher.start(pasted: paste.text, raw: result.rawText, audioSeconds: audioSeconds, pid: paste.pid)
+    }
+
+    /// Offers corrections the user hasn't ignored and the dictionary doesn't already make.
+    private func offerCorrections(_ corrections: [PasteCorrection]) {
+        let dictionary = formattingSettings.dictionaryEntries
+        floatingIndicator.suggest(corrections.filter { correction in
+            !formattingSettings.ignoredCorrections.contains(correction.key)
+                && !dictionary.contains { entry in
+                    entry.written.caseInsensitiveCompare(correction.written) == .orderedSame
+                        && entry.soundsLike.contains { $0.caseInsensitiveCompare(correction.heard) == .orderedSame }
+                }
+        })
+    }
+
     // MARK: RecordingIndicator
     //
     // `RecordingIndicator`/`PermissionChecking` are plain (non-actor-isolated) protocols in
@@ -432,8 +462,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
     nonisolated func setRecording(_ recording: Bool) {
         DispatchQueue.main.async { [weak self] in
+            if recording, let self {
+                self.editWatcher.stop()
+                if self.formattingSettings.learnFromEdits, self.formattingSettings.autoPasteEnabled {
+                    self.editWatcher.prepareFrontmostApp()
+                }
+            }
             if let indicator = self?.floatingIndicator {
                 if recording {
+                    indicator.suggest([])
                     indicator.wake()
                     indicator.closeMenu()
                     indicator.clearReview()

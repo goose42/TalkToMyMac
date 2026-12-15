@@ -352,6 +352,24 @@ final class DictionaryEditorTests: XCTestCase {
         XCTAssertEqual(item.entry.type, .acronym)
         XCTAssertEqual(item.entry.context, "appears next to words like collector, tracing")
     }
+
+    // MARK: Learning from corrections
+
+    func testLearnAddsANewWordWithWhatWasHeard() {
+        let editor = DictionaryEditor(entries: [], generator: nil) { _ in }
+        editor.learn(written: "OTel", heard: "hotel")
+        XCTAssertEqual(editor.entries.map(\.written), ["OTel"])
+        XCTAssertEqual(editor.entries.first?.soundsLike, ["hotel"])
+    }
+
+    func testLearnAddsWhatWasHeardToAnExistingWord() {
+        let entry = DictionaryEntry(written: "OTel", type: .acronym, soundsLike: ["hotel"])
+        let editor = DictionaryEditor(entries: [entry], generator: nil) { _ in }
+        editor.learn(written: "otel", heard: "oh tell")
+        XCTAssertEqual(editor.entries.count, 1)
+        XCTAssertEqual(editor.entries.first?.written, "OTel")
+        XCTAssertEqual(editor.entries.first?.soundsLike, ["hotel", "oh tell"])
+    }
 }
 
 /// Answers after a short delay, recording how many requests overlapped.

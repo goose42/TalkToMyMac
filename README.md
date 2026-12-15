@@ -138,6 +138,8 @@ Open Settings from the menu bar item (⌘,) to:
   If it replaced words in a dictation, the floating indicator shows how many; click it to
   switch any of them back to what you said. In a terminal, where a paste can't be fixed
   afterwards, the choices pop up before pasting instead, with Paste and Cancel buttons.
+- Learn from your edits: fix a mis-heard word right after dictating it, and the floating indicator
+  offers to add it to the dictionary. Turn it off in General.
 - Enable/disable LLM formatting and pick a preset (Clean Up, Verbatim, Email, Code Comment,
   or a fully custom system prompt).
 - Enable/disable auto-paste at the cursor.

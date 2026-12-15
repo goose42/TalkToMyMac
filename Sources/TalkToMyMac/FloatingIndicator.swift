@@ -131,6 +131,8 @@ final class FloatingIndicatorController: NSObject {
     /// Rewrites the pasted text from the first string to the second in the app it went
     /// into. Returns false if it couldn't, which ends the review.
     var rewritePaste: ((String, String) -> Bool)?
+    /// Called with the user's answer to a suggested dictionary word: add it, or ignore it.
+    var answerSuggestion: ((PasteCorrection, _ add: Bool) -> Void)?
     /// Widget menu actions, supplied by `AppDelegate`.
     var copyLastTranscript: (() -> Void)?
     var toggleRecording: (() -> Void)?
@@ -138,6 +140,12 @@ final class FloatingIndicatorController: NSObject {
     private let panel: NSPanel
     private let pickerPanel: NSPanel
     private let menuPanel: NSPanel
+    private let suggestionPanel: NSPanel
+    /// Dictionary words waiting to be offered; the first is on screen.
+    private var suggestions: [PasteCorrection] = []
+    private var suggestionTimeout: Task<Void, Never>?
+    /// How long a suggestion stays up before it goes away unanswered.
+    private static let suggestionDuration: Duration = .seconds(20)
     /// Hidden-for-a-while state, in memory only; relaunching shows the dot again.
     private var snooze = IndicatorSnooze()
     private var wakeTask: Task<Void, Never>?
@@ -205,6 +213,7 @@ final class FloatingIndicatorController: NSObject {
         )
         pickerPanel = Self.makeOverlayPanel()
         menuPanel = Self.makeOverlayPanel()
+        suggestionPanel = Self.makeOverlayPanel()
         super.init()
 
         panel.isOpaque = false
@@ -221,6 +230,7 @@ final class FloatingIndicatorController: NSObject {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         pickerPanel.collectionBehavior = panel.collectionBehavior
         menuPanel.collectionBehavior = panel.collectionBehavior
+        suggestionPanel.collectionBehavior = panel.collectionBehavior
 
         let host = NSHostingView(rootView: FloatingIndicatorView(model: model))
         // The panel's size is fixed; don't let SwiftUI resize it as the capsule animates.
@@ -367,6 +377,7 @@ final class FloatingIndicatorController: NSObject {
         closeMenu()
         clearReview()
         dismissNotice()
+        suggest([])
         applyVisibility()
         wakeTask?.cancel()
         wakeTask = Task { [weak self] in
@@ -483,6 +494,45 @@ final class FloatingIndicatorController: NSObject {
         popup.setFrame(NSRect(origin: origin, size: size), display: true)
     }
 
+    // MARK: Dictionary suggestions
+
+    /// Offers `corrections` one at a time above the capsule, replacing any still unanswered; an
+    /// empty list withdraws them. Ignored while recording or while the indicator is hidden.
+    func suggest(_ corrections: [PasteCorrection]) {
+        let offered = isShowing && model.phase != .recording ? corrections : []
+        guard offered != suggestions else { return }
+        suggestions = offered
+        showNextSuggestion()
+    }
+
+    private func showNextSuggestion() {
+        suggestionTimeout?.cancel()
+        guard let suggestion = suggestions.first else {
+            suggestionPanel.orderOut(nil)
+            return
+        }
+        let host = PickerHostingView(rootView: SuggestionView(suggestion: suggestion) { [weak self] add in
+            self?.answerSuggestion?(suggestion, add)
+            self?.advanceSuggestion(past: suggestion)
+        })
+        let size = host.fittingSize
+        host.frame = NSRect(origin: .zero, size: size)
+        suggestionPanel.contentView = host
+        positionAbove(suggestionPanel, size: size)
+        suggestionPanel.orderFrontRegardless()
+        suggestionTimeout = Task { [weak self] in
+            try? await Task.sleep(for: Self.suggestionDuration)
+            guard !Task.isCancelled else { return }
+            self?.advanceSuggestion(past: suggestion)
+        }
+    }
+
+    private func advanceSuggestion(past suggestion: PasteCorrection) {
+        guard suggestions.first == suggestion else { return }
+        suggestions.removeFirst()
+        showNextSuggestion()
+    }
+
     // MARK: Widget menu
 
     private func handleClick(isSecondary: Bool) {
@@ -554,6 +604,7 @@ final class FloatingIndicatorController: NSObject {
     @objc private func panelDidMove() {
         if pickerPanel.isVisible { updatePicker() }
         if menuPanel.isVisible { openMenu() }
+        if suggestionPanel.isVisible { positionAbove(suggestionPanel, size: suggestionPanel.frame.size) }
         guard !isPlacingProgrammatically else { return }
         savedOrigin = panel.frame.origin
     }
@@ -771,6 +822,48 @@ private struct ReplacementPickerView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Asks whether to add a word the user just fixed by hand to the dictionary. Styled like the
+/// replacement picker.
+private struct SuggestionView: View {
+    let suggestion: PasteCorrection
+    /// Add (true) or ignore (false).
+    let answer: (_ add: Bool) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Always replace “\(suggestion.heard)” with “\(suggestion.written)”?")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.white)
+            if suggestion.replacesOrdinaryWords {
+                Text("“\(suggestion.heard)” will be replaced even when you mean it.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.75))
+            }
+            HStack(spacing: 8) {
+                Spacer()
+                Button("Ignore") { answer(false) }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.white.opacity(0.75))
+                    .help("Don’t suggest this again")
+                Button { answer(true) } label: {
+                    Text("Add to Dictionary")
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(.white))
+                }
+                .buttonStyle(.plain)
+            }
+            .font(.system(size: 12, weight: .medium))
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(12)
+        .frame(width: 280, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 10).fill(.black.opacity(0.72)))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.white.opacity(0.4), lineWidth: 1))
     }
 }
 

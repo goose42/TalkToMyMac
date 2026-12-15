@@ -52,6 +52,13 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         }
     }
 
+    /// Adds a correction the user made after a paste to the dictionary.
+    func learn(_ correction: PasteCorrection) {
+        // The file may have been edited elsewhere, e.g. on another Mac via iCloud.
+        if let entries = settings.reloadDictionaryFile() { dictionaryEditor.replaceAll(entries) }
+        dictionaryEditor.learn(written: correction.written, heard: correction.heard)
+    }
+
     /// Brings back whichever window the Dock icon stands for; Settings if both are open.
     func reopen() {
         if window?.isVisible != true, window?.isMiniaturized != true, comparison.isOpen {
@@ -257,8 +264,19 @@ private struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Section("Delivery") {
+            Section {
                 Toggle("Paste at cursor after dictation", isOn: $settings.autoPasteEnabled)
+                Toggle("Suggest dictionary words from my edits", isOn: $settings.learnFromEdits)
+                    .disabled(!settings.autoPasteEnabled)
+            } header: {
+                Text("Delivery")
+            } footer: {
+                Text("If you fix a mis-heard word right after dictating it, the recording indicator offers to "
+                     + "add it to your dictionary. The text box you dictated into is read for up to twice as "
+                     + "long as you spoke (at least 30 seconds). Its text stays on this Mac and isn’t saved. "
+                     + "Doesn’t work in some apps, including Chrome, Zed and terminals.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
