@@ -44,7 +44,7 @@ final class PromptPresetTests: XCTestCase {
     func testCodingPresetContainsKeySections() throws {
         let text = try XCTUnwrap(PromptPreset.coding.instructions)
         for tag in ["<critical_rule>", "<output_format>", "<cleanup_rules>",
-                    "<spoken_formatting>", "<examples>"] {
+                    "<spoken_formatting>", "<message_layout>", "<examples>"] {
             XCTAssertTrue(text.contains(tag), "Coding prompt should contain \(tag)")
         }
         XCTAssertFalse(text.contains("{{TRANSCRIPT}}"), "The transcript belongs in the user turn")
@@ -84,7 +84,7 @@ final class PromptPresetTests: XCTestCase {
     /// Change a hash here only when you mean to change the prompt.
     func testCompiledPromptsMatchPinnedText() throws {
         let pinned: [(String, String)] = [
-            (try XCTUnwrap(PromptPreset.coding.instructions), "39bcb6198805bf106ad0855c6b5f1cc45264ed29c0be40044f01f7e698346f79"),
+            (try XCTUnwrap(PromptPreset.coding.instructions), "35dafc31795ab4ba61e771d1d08e37baa614ef77e4ed118f8ca916b512ee775c"),
             (try XCTUnwrap(PromptPreset.cleanUp.instructions), "a8fbbd47d1d5ad96f73b5d4045109c7f0cb301e260adc497a31d45df6b66a022"),
             (try XCTUnwrap(PromptPreset.verbatim.instructions), "c11860473bf90cc305ec9acdbfdd62ce1fbd4b7755a8016bf7ae1ba695689041"),
             (try XCTUnwrap(PromptPreset.email.instructions), "7b096fdb9496f8634ab5c38b0f3da4778216e8acc0e7af34315301550327c36c"),
