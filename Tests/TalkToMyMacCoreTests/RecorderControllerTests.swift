@@ -145,6 +145,15 @@ final class MockReviewer: TranscriptReviewing {
     }
 }
 
+final class MockFitter: CursorFitting {
+    var lastInput: String?
+
+    func fit(_ text: String) async -> String {
+        lastInput = text
+        return "fitted " + text
+    }
+}
+
 final class MockOutputSink: OutputDelivering {
     var deliverCallCount = 0
     var lastText: String?
@@ -210,6 +219,7 @@ private func makeController(
     cleaner: MockCleaner? = nil,
     reviewer: MockReviewer? = nil,
     formatter: MockFormatter? = nil,
+    fitter: MockFitter? = nil,
     outputSink: MockOutputSink? = nil,
     denoiser: MockDenoiser? = nil,
     systemAudio: MockSystemAudio? = nil,
@@ -226,6 +236,7 @@ private func makeController(
         cleaner: cleaner,
         reviewer: reviewer,
         formatter: formatter,
+        fitter: fitter,
         outputSink: outputSink,
         denoiser: denoiser,
         systemAudio: systemAudio,
@@ -1198,5 +1209,26 @@ final class RecorderControllerTests: XCTestCase {
         let (ctrl, _, _, _) = makeController(transcriber: MockTranscriber(result: nil), archiver: archiver)
         _ = await ctrl.processRecording(samples: [1.0], sampleRate: 16000)
         XCTAssertNotNil(archiver.lastID)
+    }
+
+    // MARK: Fitting to the cursor
+
+    func testFitsTheFormattedTextAndDeliversAndReturnsTheSameThing() async {
+        let fitter = MockFitter(), sink = MockOutputSink()
+        let (ctrl, _, _, _) = makeController(transcriber: MockTranscriber(), formatter: MockFormatter(result: "Formatted."),
+                                             fitter: fitter, outputSink: sink)
+        let result = await ctrl.processRecording(samples: [0.1], sampleRate: 16000)
+        XCTAssertEqual(fitter.lastInput, "Formatted.")
+        XCTAssertEqual(sink.lastText, "fitted Formatted.")
+        XCTAssertEqual(result?.finalText, "fitted Formatted.")
+    }
+
+    func testDoesNotFitACancelledDictation() async {
+        let fitter = MockFitter()
+        let (ctrl, _, _, _) = makeController(transcriber: MockTranscriber(), reviewer: MockReviewer(result: nil),
+                                             fitter: fitter, outputSink: MockOutputSink())
+        let result = await ctrl.processRecording(samples: [0.1], sampleRate: 16000)
+        XCTAssertNil(fitter.lastInput)
+        XCTAssertEqual(result?.finalText, "hello world")
     }
 }

@@ -18,6 +18,7 @@ final class FormattingSettings: @unchecked Sendable {
         static let customInstructions = "customInstructions"
         static let autoPasteEnabled = "autoPasteEnabled"
         static let learnFromEdits = "learnFromEdits"
+        static let fitToSentence = "fitToSentence"
         static let ignoredCorrections = "ignoredCorrections"
         static let systemAudioAction = "systemAudioAction"
         static let systemAudioDampenLevel = "systemAudioDampenLevel"
@@ -174,6 +175,11 @@ final class FormattingSettings: @unchecked Sendable {
         didSet { UserDefaults.standard.set(learnFromEdits, forKey: Keys.learnFromEdits) }
     }
 
+    /// Whether to read the text around the cursor and fit the dictation into it (see `SentenceFit`).
+    var fitToSentence: Bool {
+        didSet { UserDefaults.standard.set(fitToSentence, forKey: Keys.fitToSentence) }
+    }
+
     /// `PasteCorrection.key`s the user chose to ignore, so they aren't offered again.
     var ignoredCorrections: Set<String> {
         didSet { UserDefaults.standard.set(ignoredCorrections.sorted(), forKey: Keys.ignoredCorrections) }
@@ -261,6 +267,7 @@ final class FormattingSettings: @unchecked Sendable {
         deterministicCleanupEnabled = defaults.object(forKey: Keys.deterministicCleanupEnabled) as? Bool ?? false
         autoPasteEnabled = defaults.object(forKey: Keys.autoPasteEnabled) as? Bool ?? true
         learnFromEdits = defaults.object(forKey: Keys.learnFromEdits) as? Bool ?? true
+        fitToSentence = defaults.object(forKey: Keys.fitToSentence) as? Bool ?? true
         ignoredCorrections = Set(defaults.stringArray(forKey: Keys.ignoredCorrections) ?? [])
         if let raw = defaults.string(forKey: Keys.systemAudioAction), let saved = SystemAudioAction(rawValue: raw) {
             systemAudioAction = saved

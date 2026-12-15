@@ -7,13 +7,19 @@ public enum ShortDictation {
     /// first word is plainly capitalized — "I", "OK" and "iPhone" keep their case.
     public static func apply(_ text: String) -> String {
         guard WordDiff.wordCount(text) <= maxWords else { return text }
-        var result = text
-        if result.hasSuffix("."), !result.hasSuffix("..") { result.removeLast() }
-        let firstWord = result.prefix { $0.isLetter }
-        if let first = firstWord.first, first.isUppercase, firstWord.count > 1,
-           firstWord.dropFirst().allSatisfy(\.isLowercase) {
-            result = first.lowercased() + result.dropFirst()
-        }
-        return result
+        return lowercasingStart(droppingPeriod(text))
+    }
+
+    /// Drops one trailing period, but not an ellipsis.
+    static func droppingPeriod(_ text: String) -> String {
+        text.hasSuffix(".") && !text.hasSuffix("..") ? String(text.dropLast()) : text
+    }
+
+    /// Lowercases the first letter when the first word is plainly capitalized.
+    static func lowercasingStart(_ text: String) -> String {
+        let firstWord = text.prefix { $0.isLetter }
+        guard let first = firstWord.first, first.isUppercase, firstWord.count > 1,
+              firstWord.dropFirst().allSatisfy(\.isLowercase) else { return text }
+        return first.lowercased() + text.dropFirst()
     }
 }

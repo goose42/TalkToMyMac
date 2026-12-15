@@ -103,7 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
         // Build the RecorderController: mic → Apple Speech or a downloaded model (all
         // on-device) → optional deterministic cleanup → (terminals: pick replacements) → Foundation Models
-        // or a remote provider → paste → save the audio as AAC.
+        // or a remote provider → fit to the text around the cursor → paste → save the audio as AAC.
         controller = RecorderController(
             recorder: audioCapture,
             permissionChecker: self,
@@ -113,6 +113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             reviewer: TerminalReviewer(settings: formattingSettings, indicator: floatingIndicator),
             formatter: FormattingRouter(settings: formattingSettings, onDevice: formatter, groq: groqFormatter,
                                         openRouter: openRouterFormatter, notices: floatingIndicator),
+            fitter: CursorFitter(settings: formattingSettings),
             outputSink: pasteDelivery,
             systemAudio: systemAudioMuter,
             archiver: RecordingArchiver()
@@ -464,7 +465,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         DispatchQueue.main.async { [weak self] in
             if recording, let self {
                 self.editWatcher.stop()
-                if self.formattingSettings.learnFromEdits, self.formattingSettings.autoPasteEnabled {
+                let settings = self.formattingSettings
+                if settings.learnFromEdits || settings.fitToSentence, settings.autoPasteEnabled {
                     self.editWatcher.prepareFrontmostApp()
                 }
             }
