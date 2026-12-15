@@ -56,9 +56,20 @@ enum AudioDevices {
         defaultDevice(direction).flatMap(uid(of:))
     }
 
-    /// The connected device with `uid`, if there is one.
+    /// The connected device with `uid`, if there is one. CoreAudio looks it up, so no other
+    /// device is touched.
     static func device(uid: String) -> AudioDeviceID? {
-        allDeviceIDs().first { self.uid(of: $0) == uid }
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyTranslateUIDToDevice,
+                                                 mScope: kAudioObjectPropertyScopeGlobal,
+                                                 mElement: kAudioObjectPropertyElementMain)
+        var uid = uid as CFString
+        var device = AudioDeviceID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        let status = withUnsafePointer(to: &uid) {
+            AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address,
+                                       UInt32(MemoryLayout<CFString>.size), $0, &size, &device)
+        }
+        return status == noErr && device != kAudioObjectUnknown ? device : nil
     }
 
     static func uid(of device: AudioDeviceID) -> String? {
@@ -72,6 +83,20 @@ enum AudioDevices {
         defer { value.deallocate() }
         guard AudioObjectGetPropertyData(object, &address, 0, nil, &size, value) == noErr else { return nil }
         return value.pointee
+    }
+
+    static func isSettable(_ object: AudioObjectID, _ address: AudioObjectPropertyAddress) -> Bool {
+        var address = address
+        guard AudioObjectHasProperty(object, &address) else { return false }
+        var settable: DarwinBoolean = false
+        return AudioObjectIsPropertySettable(object, &address, &settable) == noErr && settable.boolValue
+    }
+
+    static func write<T>(_ value: T, _ object: AudioObjectID, _ address: AudioObjectPropertyAddress) -> Bool {
+        var address = address
+        return withUnsafeBytes(of: value) { bytes in
+            AudioObjectSetPropertyData(object, &address, 0, nil, UInt32(bytes.count), bytes.baseAddress!) == noErr
+        }
     }
 
     private static func allDeviceIDs() -> [AudioDeviceID] {

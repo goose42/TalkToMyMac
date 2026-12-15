@@ -78,6 +78,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         floatingIndicator.hasLastTranscript = { [weak self] in self?.hasLastDictation ?? false }
         let indicatorModel = floatingIndicator.model
         audioCapture.inputDevice = { [formattingSettings] in formattingSettings.inputDevice }
+        audioCapture.raiseInputVolume = { [formattingSettings] in formattingSettings.raiseInputVolume }
+        audioCapture.meterRange = { [formattingSettings] in
+            formattingSettings.sensitiveWaveform ? .sensitive : .standard
+        }
         audioCapture.onLevels = { levels in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { indicatorModel.push(levels) }
@@ -101,7 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
         systemAudioMuter = SystemAudioMuter(settings: formattingSettings, queue: audioQueue)
 
-        // Build the RecorderController: mic → Apple Speech or a downloaded model (all
+        // Build the RecorderController: mic → optional boost for quiet speech → Apple Speech or a downloaded model (all
         // on-device) → optional deterministic cleanup → (terminals: pick replacements) → Foundation Models
         // or a remote provider → fit to the text around the cursor → paste → save the audio as AAC.
         controller = RecorderController(
@@ -115,6 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                                         openRouter: openRouterFormatter, notices: floatingIndicator),
             fitter: CursorFitter(settings: formattingSettings),
             outputSink: pasteDelivery,
+            denoiser: AudioLeveler(isEnabled: { [formattingSettings] in formattingSettings.boostQuietSpeech }),
             systemAudio: systemAudioMuter,
             archiver: RecordingArchiver()
         )
@@ -181,8 +186,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
     func applicationWillTerminate(_ notification: Notification) {
         accessibilityWatchTimer?.invalidate()
-        // Quitting mid-recording mustn't leave the Mac silent.
+        // Quitting mid-recording mustn't leave the Mac silent or its microphone turned up.
         systemAudioMuter?.restoreAfterRecordingBlocking()
+        audioCapture.restoreInputVolumeBlocking()
     }
 
     // MARK: Permissions (requested up front, not on first use)

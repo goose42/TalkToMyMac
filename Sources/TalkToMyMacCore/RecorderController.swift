@@ -158,7 +158,7 @@ public class RecorderController: @unchecked Sendable {
         defer { formatter?.endWarming() }
 
         // 1. Denoise (optional)
-        let processedSamples = denoiser?.denoise(samples: samples) ?? samples
+        let processedSamples = denoiser?.denoise(samples: samples, sampleRate: sampleRate) ?? samples
 
         // 2. Transcribe (required)
         guard let transcriber = transcriber, transcriber.isReady else { return nil }

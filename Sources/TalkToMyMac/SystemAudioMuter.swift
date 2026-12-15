@@ -66,9 +66,9 @@ final class SystemAudioMuter: SystemAudioMuting, @unchecked Sendable {
     /// Mutes `device` if it has a mute control, returning whether it does. An already-muted
     /// device is left as is, with nothing to undo.
     private func mute(_ device: AudioDeviceID) -> Bool {
-        guard Self.isSettable(device, Self.muteAddress) else { return false }
+        guard AudioDevices.isSettable(device, Self.muteAddress) else { return false }
         guard AudioDevices.read(UInt32.self, device, Self.muteAddress) == 0 else { return true }
-        if Self.write(UInt32(1), device, Self.muteAddress) {
+        if AudioDevices.write(UInt32(1), device, Self.muteAddress) {
             pending = .muted(device)
         }
         return true
@@ -77,10 +77,10 @@ final class SystemAudioMuter: SystemAudioMuting, @unchecked Sendable {
     /// Sets `device`'s volume to `fraction` of its current value if it has a volume control,
     /// returning whether it does. A device already at zero is left as is.
     private func setVolume(_ device: AudioDeviceID, scaledBy fraction: Double = 0) -> Bool {
-        guard Self.isSettable(device, Self.volumeAddress) else { return false }
+        guard AudioDevices.isSettable(device, Self.volumeAddress) else { return false }
         guard let volume = AudioDevices.read(Float32.self, device, Self.volumeAddress), volume > 0 else { return true }
         let target = SystemAudioPolicy.dampenedVolume(current: volume, level: fraction)
-        if Self.write(target, device, Self.volumeAddress) {
+        if AudioDevices.write(target, device, Self.volumeAddress) {
             pending = .volume(device, previous: volume)
         }
         return true
@@ -104,9 +104,9 @@ final class SystemAudioMuter: SystemAudioMuting, @unchecked Sendable {
         pending = nil
         switch change {
         case .muted(let device):
-            _ = Self.write(UInt32(0), device, Self.muteAddress)
+            _ = AudioDevices.write(UInt32(0), device, Self.muteAddress)
         case .volume(let device, let previous):
-            _ = Self.write(previous, device, Self.volumeAddress)
+            _ = AudioDevices.write(previous, device, Self.volumeAddress)
         }
     }
 
@@ -122,19 +122,5 @@ final class SystemAudioMuter: SystemAudioMuting, @unchecked Sendable {
         AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyVolumeScalar,
                                    mScope: kAudioDevicePropertyScopeOutput,
                                    mElement: kAudioObjectPropertyElementMain)
-    }
-
-    private static func isSettable(_ object: AudioObjectID, _ address: AudioObjectPropertyAddress) -> Bool {
-        var address = address
-        guard AudioObjectHasProperty(object, &address) else { return false }
-        var settable: DarwinBoolean = false
-        return AudioObjectIsPropertySettable(object, &address, &settable) == noErr && settable.boolValue
-    }
-
-    private static func write<T>(_ value: T, _ object: AudioObjectID, _ address: AudioObjectPropertyAddress) -> Bool {
-        var address = address
-        return withUnsafeBytes(of: value) { bytes in
-            AudioObjectSetPropertyData(object, &address, 0, nil, UInt32(bytes.count), bytes.baseAddress!) == noErr
-        }
     }
 }

@@ -28,6 +28,9 @@ final class FormattingSettings: @unchecked Sendable {
         static let inputDeviceUID = "inputDeviceUID"
         static let inputDeviceNames = "inputDeviceNames"
         static let builtInMicrophoneOnly = "builtInMicrophoneOnly"
+        static let boostQuietSpeech = "boostQuietSpeech"
+        static let raiseInputVolume = "raiseInputVolume"
+        static let sensitiveWaveform = "sensitiveWaveform"
         /// On/off toggle from before the Audio tab; migrated into `systemAudioAction` on launch.
         static let legacyMuteSystemAudioWhileRecording = "muteSystemAudioWhileRecording"
         static let skipShortDictations = "skipShortDictations"
@@ -237,6 +240,21 @@ final class FormattingSettings: @unchecked Sendable {
         didSet { UserDefaults.standard.set(inputDeviceNames, forKey: Keys.inputDeviceNames) }
     }
 
+    /// Whether quiet recordings are amplified before they're transcribed (see `AudioLeveler`).
+    var boostQuietSpeech: Bool {
+        didSet { UserDefaults.standard.set(boostQuietSpeech, forKey: Keys.boostQuietSpeech) }
+    }
+
+    /// Whether the microphone's own input volume is turned all the way up while recording.
+    var raiseInputVolume: Bool {
+        didSet { UserDefaults.standard.set(raiseInputVolume, forKey: Keys.raiseInputVolume) }
+    }
+
+    /// Whether the live waveform reacts to sound as quiet as a whisper.
+    var sensitiveWaveform: Bool {
+        didSet { UserDefaults.standard.set(sensitiveWaveform, forKey: Keys.sensitiveWaveform) }
+    }
+
     var systemAudioPolicy: SystemAudioPolicy {
         SystemAudioPolicy(action: systemAudioAction, dampenLevel: systemAudioDampenLevel,
                           scope: systemAudioAllDevices ? .all : .only(systemAudioDeviceUIDs))
@@ -283,6 +301,9 @@ final class FormattingSettings: @unchecked Sendable {
         inputDevice = InputDeviceSelection(persistedUID: defaults.string(forKey: Keys.inputDeviceUID))
         inputDeviceNames = defaults.dictionary(forKey: Keys.inputDeviceNames) as? [String: String] ?? [:]
         builtInMicrophoneOnly = defaults.bool(forKey: Keys.builtInMicrophoneOnly)
+        boostQuietSpeech = defaults.bool(forKey: Keys.boostQuietSpeech)
+        raiseInputVolume = defaults.bool(forKey: Keys.raiseInputVolume)
+        sensitiveWaveform = defaults.bool(forKey: Keys.sensitiveWaveform)
         skipShortDictations = defaults.object(forKey: Keys.skipShortDictations) as? Bool ?? false
         formattingWordThreshold = defaults.object(forKey: Keys.formattingWordThreshold) as? Int ?? 3
         provider = defaults.string(forKey: Keys.formattingProvider).flatMap(FormattingProvider.init) ?? .default

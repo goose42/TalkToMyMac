@@ -105,9 +105,9 @@ public protocol OutputDelivering: AnyObject {
     func deliver(text: String) throws
 }
 
-/// Audio denoising pipeline.
+/// Cleans up a recording's audio before it's transcribed.
 public protocol AudioDenoising: AnyObject {
-    func denoise(samples: [Float]) -> [Float]
+    func denoise(samples: [Float], sampleRate: Double) -> [Float]
 }
 
 /// Fills in a dictionary entry's fields (type, sound-alikes, context…) from just its written
