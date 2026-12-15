@@ -1,6 +1,6 @@
 # #0026 — Fit dictations into the sentence around the cursor
 
-- Branch: `jv.mid-sentence-dictation` · Merged: not yet · Commits: c981c2d
+- Branch: `jv.mid-sentence-dictation` · Merged: 2026-12-14 · Commits: c981c2d
 
 ## Why
 Speech models return every dictation as a full sentence. Dictated into the middle of an existing one, the
