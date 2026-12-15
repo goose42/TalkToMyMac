@@ -1,6 +1,6 @@
 # #0029 — Record findings on formatting with a local LLM (LFM3-1.7B)
 
-- Branch: `jv.local-llm-findings` · Merged: not yet · Commits: see the PR
+- Branch: `jv.local-llm-findings` · Merged: 2026-12-15 · Commits: c4ab31f
 
 ## Why
 Could a downloaded LLM format dictations in a process of its own, as the MLX speech models do for
