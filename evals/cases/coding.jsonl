@@ -12,3 +12,22 @@
 {"id": "stutter-and-filler", "input": "so the the cache is like you know not being invalidated when the user logs out", "expected": "The cache is not being invalidated when the user logs out.", "notes": "stutter, filler 'like' and 'you know'"}
 {"id": "keep-wording", "input": "honestly this function is a mess can we split it into three smaller ones", "expected": "Honestly, this function is a mess. Can we split it into three smaller ones?", "notes": "keep the user's tone; don't formalize"}
 {"id": "empty-noise", "input": "um uh", "expected": "", "notes": "pure noise → empty output", "cleanup": false}
+{"id": "message-regards", "input": "hi sam can you send me the deck before friday regards jayanth", "expected": "Hi Sam,\n\nCan you send me the deck before Friday?\n\nRegards,\nJayanth", "notes": "greeting + sign-off is laid out like an email"}
+{"id": "message-spoken-punctuation", "input": "hi sam comma can you send me the deck before friday question mark regards comma jayanth", "expected": "Hi Sam,\n\nCan you send me the deck before Friday?\n\nRegards,\nJayanth"}
+{"id": "message-best-regards", "input": "Hello Priya, the deploy is done and the logs look clean. Best regards, Jayanth.", "expected": "Hello Priya,\n\nThe deploy is done and the logs look clean.\n\nBest regards,\nJayanth", "notes": "already punctuated by the speech model"}
+{"id": "message-thanks", "input": "hey tom i pushed the fix to staging let me know if it still breaks thanks jayanth", "expected": "Hey Tom,\n\nI pushed the fix to staging. Let me know if it still breaks.\n\nThanks,\nJayanth"}
+{"id": "message-correction", "input": "hi maria um i wanted to check if we can move the review to tuesday no wait wednesday because uh the build isn't ready yet kind regards jayanth", "expected": "Hi Maria,\n\nI wanted to check if we can move the review to Wednesday because the build isn't ready yet.\n\nKind regards,\nJayanth"}
+{"id": "no-message-thanks", "input": "fix the null check in the parser thanks", "expected": "Fix the null check in the parser, thanks.", "notes": "no greeting, so no layout"}
+{"id": "no-message-say-hi", "input": "say hi to the user on the onboarding screen", "expected": "Say hi to the user on the onboarding screen."}
+{"id": "no-message-about-sign-off", "input": "add a regards line to the email template", "expected": "Add a regards line to the email template.", "notes": "talks about a sign-off"}
+{"id": "no-message-greeting-only", "input": "hi can you refactor this function", "expected": "Hi, can you refactor this function?", "notes": "no name and no sign-off"}
+{"id": "message-cheers", "input": "hey anna lunch is moved to one can you tell the others cheers jayanth", "expected": "Hey Anna,\n\nLunch is moved to one. Can you tell the others?\n\nCheers,\nJayanth"}
+{"id": "message-dear", "input": "dear mr patel i am writing to confirm our appointment on friday sincerely jayanth", "expected": "Dear Mr. Patel,\n\nI am writing to confirm our appointment on Friday.\n\nSincerely,\nJayanth"}
+{"id": "message-punct", "input": "Hi Sam, thanks for the notes. I will review them tonight. Regards, Jayanth.", "expected": "Hi Sam,\n\nThanks for the notes. I will review them tonight.\n\nRegards,\nJayanth"}
+{"id": "message-thanks2", "input": "Hi Ben, the tests are green now. Can you merge it? Thanks, Jayanth.", "expected": "Hi Ben,\n\nThe tests are green now. Can you merge it?\n\nThanks,\nJayanth"}
+{"id": "no-message-hello", "input": "add a hello world endpoint to the server", "expected": "Add a hello world endpoint to the server."}
+{"id": "no-message-thank-team", "input": "say thanks to the team in the release notes", "expected": "Say thanks to the team in the release notes."}
+{"id": "no-message-greet", "input": "show hello and the user's name at the top of the dashboard", "expected": "Show hello and the user's name at the top of the dashboard."}
+{"id": "no-message-hey", "input": "hey can you fix the flaky login test", "expected": "Hey, can you fix the flaky login test?"}
+{"id": "no-message-signature", "input": "the signature should say kind regards and then the sender's name", "expected": "The signature should say kind regards and then the sender's name."}
+{"id": "no-message-plain", "input": "move the retry logic into its own file and add a test", "expected": "Move the retry logic into its own file and add a test."}
