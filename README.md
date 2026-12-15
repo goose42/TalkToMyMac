@@ -13,7 +13,11 @@ Pressing Space while holding Fn *latches* the push-to-talk recording into toggle
 you can start hands-on and let go. A quick tap of Fn, or Fn used with another key
 (Fn+Delete, Fn+←, …), is treated as normal Fn use and discarded.
 
-Fn shortcuts use an event tap, which needs the Accessibility permission (already required
+A middle or side **mouse button** can also start and stop dictation, with any USB or Bluetooth
+mouse. It's off until you set one in Settings. While set, the button no longer does its usual job
+(such as Back) in other apps.
+
+Fn shortcuts and the mouse button use an event tap, which needs the Accessibility permission (already required
 for paste). Set System Settings → Keyboard → "Press 🌐 key to" → **Do Nothing**, or tapping
 Fn will also open the emoji picker / switch input source.
 
@@ -126,6 +130,8 @@ Open Settings from the menu bar item (⌘,) to:
 - Change either shortcut: click it and press the new combination (Esc cancels). A modifier
   is required, except for F1–F20 and Fn on its own (push to talk only). macOS can't detect clashes with other apps' shortcuts,
   so if one doesn't respond, something else probably owns it — pick another.
+- Set a mouse button that also starts and stops dictation: click the field and press the button with
+  the pointer over the Settings window (Esc cancels, ✕ removes it). Left and right can't be used.
 - Check on-device Speech model status and trigger a download.
 - Choose the speech model for dictation, and download or delete models, in Models.
 - Compare two speech models on a random sample of your own recordings (Models → Compare Models…):

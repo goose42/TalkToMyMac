@@ -219,6 +219,14 @@ private struct SettingsView: View {
                         onCapture: { shortcuts.update(.toggle, to: $0) }
                     )
                 }
+                LabeledContent("Start / stop (mouse button)") {
+                    MouseButtonRecorderView(
+                        shortcut: shortcuts.toggleMouseButton,
+                        registrationError: shortcuts.mouseButtonError,
+                        onListeningChanged: setListening,
+                        onChange: { shortcuts.updateMouseButton(to: $0) }
+                    )
+                }
             } header: {
                 Text("Shortcuts")
             } footer: {
@@ -226,6 +234,9 @@ private struct SettingsView: View {
                      + "Or press the toggle shortcut once to start and again to stop — pressing it "
                      + "while holding push-to-talk keeps the recording going hands-free. "
                      + "Press Esc during either to discard the recording.\n\n"
+                     + "A middle or side mouse button can do the same as the toggle shortcut. To set one, "
+                     + "click the field and press the button with the pointer over this window. "
+                     + "The button then stops doing its usual job, such as Back, in other apps.\n\n"
                      + "macOS can't detect clashes with other apps' shortcuts — if one doesn't "
                      + "respond, another app or a system shortcut (e.g. Spotlight, input "
                      + "source switching) probably has it; pick a different combination.")
