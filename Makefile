@@ -1,4 +1,4 @@
-.PHONY: all build transcriber-mlx clean run test eval eval-test setup-signing install uninstall check-deps
+.PHONY: all release publish test-scripts build transcriber-mlx clean run test eval eval-test setup-signing install uninstall check-deps
 
 APP_NAME = TalkToMyMac
 APP_BUNDLE = build/$(APP_NAME).app
@@ -138,6 +138,19 @@ run: check-deps
 
 test:
 	swift test
+
+# Tests the installer and the release checks. Installs nothing outside a temporary folder.
+test-scripts:
+	@bash scripts/test-install.sh
+	@bash scripts/test-release.sh
+
+# `make release VERSION=1.2.3` builds a release into build/release; `make publish` then puts it on
+# GitHub, where the app finds it as an update. See docs/releasing.md.
+release:
+	@bash scripts/release.sh "$(VERSION)"
+
+publish:
+	@bash scripts/publish.sh "$(VERSION)"
 
 # Prompt evals (standalone package in evals/, not part of the app). Runs a prompt over
 # evals/cases/$(SUITE).jsonl with the on-device model and your dictionary. Extra flags go in

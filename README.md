@@ -26,13 +26,31 @@ no audio is saved). Esc is only captured while recording, so it keeps working
 normally in other apps the rest of the time.
 
 Your speech is transcribed on-device with Apple's `SpeechAnalyzer`, cleaned up on-device by
-Apple Intelligence (`SystemLanguageModel` / Foundation Models), and pasted at the cursor —
-no network calls, no third-party models.
+Apple Intelligence (`SystemLanguageModel` / Foundation Models), and pasted at the cursor.
+Unless you turn on another speech model or a remote formatter, dictation makes no network calls. The
+installed app does check GitHub for updates once a day, which you can turn off.
+
+## Install
+
+On a Mac with Apple silicon and macOS 26 or later:
+
+```sh
+curl -fsSL https://github.com/goose42/TalkToMyMac/releases/latest/download/install.sh | bash
+```
+
+This installs to `/Applications` (or `~/Applications` if you can't write there) and opens the app.
+
+- **Use the command rather than a browser download.** The app isn't notarized by Apple, so macOS blocks
+  copies that come from a browser.
+- **Updating:** the app checks once a day and shows "Update to …" in its menu when there's a new version. Nothing
+  installs until you agree. Check yourself with **Check for Updates…**, or turn the daily check off in
+  Settings → General. Running the command again also updates.
+- **Uninstalling:** quit the app and move it to the Trash.
 
 ## Requirements
 
-- macOS 26 or later
-- Xcode 26 or later to build (the Command Line Tools alone aren't enough). `make install`
+- Apple silicon and macOS 26 or later
+- Xcode 26 or later to build from source (the Command Line Tools alone aren't enough). `make install`
   and `make run` check for it first — along with the active developer directory and the
   Xcode license — and open Xcode's App Store page if it's missing. Run `make check-deps`
   to check on its own.
@@ -50,7 +68,9 @@ or need to change one later, the menu bar shows live Mic and Accessibility statu
 Accessibility row is clickable to re-open the right System Settings pane. **After granting
 Accessibility you generally need to relaunch the app** before synthetic keystrokes work.
 
-## Installing
+## Installing from source
+
+Copies built from source don't update themselves; run `make install` again after pulling.
 
 ```sh
 make install     # creates the signing certificate if needed, builds, installs, launches
