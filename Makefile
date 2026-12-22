@@ -21,6 +21,9 @@ ICON_SOURCE = Resources/AppIcon.png
 ICON_ICNS = build/AppIcon.icns
 LSREGISTER = /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
+# Set by `make release`; see the `build` rule.
+STRIP =
+
 # Prefer the self-signed "TalkToMyMac Dev" identity created by scripts/setup-signing.sh.
 # Ad-hoc signing (`--sign -`) makes the designated requirement the binary's cdhash, so
 # every rebuild invalidates the app's Microphone and Accessibility grants in TCC. A real
@@ -58,6 +61,12 @@ ifeq ($(strip $(SIGN_ID)),)
 else
 	@echo "Signing $(APP_BUNDLE) with identity $(SIGN_ID)…"
 endif
+	@# Debug symbols name every source file by its path on this Mac, so releases leave them out.
+	@if [ -n "$(STRIP)" ]; then \
+		for binary in MacOS/$(APP_NAME) Helpers/$(HELPER) Helpers/$(MLX_HELPER).app/Contents/MacOS/$(MLX_HELPER); do \
+			[ ! -f $(APP_BUNDLE)/Contents/$$binary ] || strip -S $(APP_BUNDLE)/Contents/$$binary 2>/dev/null || exit 1; \
+		done; \
+	fi
 	@bash scripts/sign-app.sh $(APP_BUNDLE) $(or $(strip $(SIGN_ID)),-) $(CODESIGN_IDENTIFIER)
 	@echo "Built $(APP_BUNDLE)"
 
@@ -68,7 +77,8 @@ transcriber-mlx:
 		echo "Xcode's Metal toolchain is missing. Install it with: xcodebuild -downloadComponent MetalToolchain"; exit 1; }
 	cd transcriber-mlx && xcodebuild build -quiet -scheme TranscriberMLX -configuration Release \
 		-destination 'platform=macOS,arch=arm64' -derivedDataPath .build/xcode \
-		-skipPackagePluginValidation -skipMacroValidation
+		-skipPackagePluginValidation -skipMacroValidation \
+		OTHER_CFLAGS='$$(inherited) -ffile-prefix-map=$(CURDIR)/='
 	@rm -rf $(MLX_APP)
 	@mkdir -p $(MLX_APP)/Contents/MacOS $(MLX_APP)/Contents/Resources
 	@cp transcriber-mlx/Info.plist $(MLX_APP)/Contents/Info.plist

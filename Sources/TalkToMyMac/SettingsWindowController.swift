@@ -305,7 +305,7 @@ private struct SettingsView: View {
                 if let updater {
                     @Bindable var updater = updater
                     Toggle("Check for updates automatically", isOn: $updater.checksAutomatically)
-                    LabeledContent(updater.availableVersion.map { "Version \($0) is available" } ?? "") {
+                    LabeledContent(updater.availableVersion.map { "Version \($0) is available" } ?? "Updates") {
                         Button(updater.availableVersion == nil ? "Check Now" : "Update…") { updater.checkForUpdates() }
                     }
                 }

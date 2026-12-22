@@ -39,7 +39,7 @@ cp Info.plist "$PLIST"
     -c "Add :SUScheduledCheckInterval integer 86400" \
     -c "Add :SUAllowsAutomaticUpdates bool false" \
     "$PLIST"
-make --no-print-directory build APP_BUNDLE="$APP" INFO_PLIST="$PLIST" SIGN_ID="$CERTIFICATE"
+make --no-print-directory build APP_BUNDLE="$APP" INFO_PLIST="$PLIST" SIGN_ID="$CERTIFICATE" STRIP=1
 
 echo "==> Checking"
 codesign --verify --deep --strict \
