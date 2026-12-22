@@ -2,6 +2,9 @@
 
 APP_NAME = TalkToMyMac
 APP_BUNDLE = build/$(APP_NAME).app
+# `make release` passes its own copy, with the version and update settings filled in.
+INFO_PLIST = Info.plist
+SPARKLE = .build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework
 INSTALL_DIR = /Applications
 INSTALLED_APP = $(INSTALL_DIR)/$(APP_NAME).app
 SWIFT_BUILD_DIR = .build/release
@@ -34,15 +37,17 @@ build: $(ICON_ICNS)
 	@mkdir -p $(APP_BUNDLE)/Contents/MacOS
 	@mkdir -p $(APP_BUNDLE)/Contents/Resources
 	@mkdir -p $(APP_BUNDLE)/Contents/Helpers
-	@cp Info.plist $(APP_BUNDLE)/Contents/Info.plist
+	@cp $(INFO_PLIST) $(APP_BUNDLE)/Contents/Info.plist
 	@cp $(ICON_ICNS) $(APP_BUNDLE)/Contents/Resources/AppIcon.icns
 	@cp $(SWIFT_BINARY) $(APP_BUNDLE)/Contents/MacOS/$(APP_NAME)
+	@install_name_tool -add_rpath @executable_path/../Frameworks $(APP_BUNDLE)/Contents/MacOS/$(APP_NAME) 2>/dev/null
+	@rm -rf $(APP_BUNDLE)/Contents/Frameworks
+	@mkdir -p $(APP_BUNDLE)/Contents/Frameworks
+	@ditto $(SPARKLE) $(APP_BUNDLE)/Contents/Frameworks/Sparkle.framework
 	@cp $(SWIFT_BUILD_DIR)/$(HELPER) $(APP_BUNDLE)/Contents/Helpers/$(HELPER)
 	@rm -rf $(APP_BUNDLE)/Contents/Helpers/$(MLX_HELPER).app
 	@if [ -d $(MLX_APP) ]; then \
 		ditto $(MLX_APP) $(APP_BUNDLE)/Contents/Helpers/$(MLX_HELPER).app; \
-		codesign --force --sign $(or $(strip $(SIGN_ID)),-) --identifier $(CODESIGN_IDENTIFIER).transcriber-mlx \
-			$(APP_BUNDLE)/Contents/Helpers/$(MLX_HELPER).app; \
 	else \
 		echo "Without Whisper, Qwen3-ASR and the other MLX models in Compare Models. To add them, run 'make transcriber-mlx' first."; \
 	fi
@@ -50,13 +55,10 @@ ifeq ($(strip $(SIGN_ID)),)
 	@echo "⚠️  No \"TalkToMyMac Dev\" signing identity found — falling back to ad-hoc signing."
 	@echo "   Permissions (Microphone, Accessibility) will be revoked on every rebuild."
 	@echo "   Run 'make setup-signing' once to fix this permanently."
-	@codesign --force --sign - --identifier $(CODESIGN_IDENTIFIER).transcriber $(APP_BUNDLE)/Contents/Helpers/$(HELPER)
-	@codesign --force --sign - --identifier $(CODESIGN_IDENTIFIER) $(APP_BUNDLE)
 else
 	@echo "Signing $(APP_BUNDLE) with identity $(SIGN_ID)…"
-	@codesign --force --sign $(SIGN_ID) --identifier $(CODESIGN_IDENTIFIER).transcriber $(APP_BUNDLE)/Contents/Helpers/$(HELPER)
-	@codesign --force --sign $(SIGN_ID) --identifier $(CODESIGN_IDENTIFIER) $(APP_BUNDLE)
 endif
+	@bash scripts/sign-app.sh $(APP_BUNDLE) $(or $(strip $(SIGN_ID)),-) $(CODESIGN_IDENTIFIER)
 	@echo "Built $(APP_BUNDLE)"
 
 # The helper for the Compare Models window's MLX models. Run it once, and again when

@@ -15,6 +15,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     private var menu: NSMenu!
     private var toggleMenuItem: NSMenuItem!
     private var copyLastMenuItem: NSMenuItem!
+    /// Nil in builds made from source, which don't update themselves.
+    private var updater: AppUpdater?
     /// Polls for Accessibility being granted, since that happens out-of-process in
     /// System Settings and there's no notification for it.
     private var accessibilityWatchTimer: Timer?
@@ -90,6 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
         let transcriptionRouter = TranscriptionRouter(settings: formattingSettings, apple: speechService,
                                                       parakeet: parakeetService, hosted: helperService)
+        updater = AppUpdater()
         settingsController = SettingsWindowController(
             speechService: speechService,
             dictationModels: dictationModels,
@@ -100,7 +103,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             settings: formattingSettings,
             shortcuts: shortcuts,
             transcriptionStore: transcriptionStore,
-            floatingIndicator: floatingIndicator
+            floatingIndicator: floatingIndicator,
+            updater: updater
         )
 
         systemAudioMuter = SystemAudioMuter(settings: formattingSettings, queue: audioQueue)
@@ -288,6 +292,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         let settingsItem = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(settingsItem)
+        if let item = makeUpdateItem() { menu.addItem(item) }
 
         menu.addItem(NSMenuItem.separator())
 
@@ -304,6 +309,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         let settingsItem = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
         settingsItem.target = self
         appMenu.addItem(settingsItem)
+        if let item = makeUpdateItem() { appMenu.addItem(item) }
         appMenu.addItem(NSMenuItem.separator())
         appMenu.addItem(withTitle: "Quit TalkToMyMac", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         mainMenu.addItem(Self.submenuItem(appMenu))
@@ -327,6 +333,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         NSApp.mainMenu = mainMenu
     }
 
+    private func makeUpdateItem() -> NSMenuItem? {
+        guard updater != nil else { return nil }
+        let item = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
+        item.target = self
+        return item
+    }
+
+    @objc private func checkForUpdates() {
+        updater?.checkForUpdates()
+    }
+
     private static func submenuItem(_ submenu: NSMenu) -> NSMenuItem {
         let item = NSMenuItem(title: submenu.title, action: nil, keyEquivalent: "")
         item.submenu = submenu
@@ -345,10 +362,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         handleShortcut(.togglePressed)
     }
 
-    /// Greys out "Copy Last Dictation" until there's something to copy.
+    /// Greys out "Copy Last Dictation" until there's something to copy, and names an update
+    /// found in the background.
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         if menuItem === copyLastMenuItem {
             return hasLastDictation
+        }
+        if menuItem.action == #selector(checkForUpdates), let updater {
+            menuItem.title = updater.availableVersion.map { "Update to \($0)…" } ?? "Check for Updates…"
+            return updater.availableVersion != nil || updater.canCheckForUpdates
         }
         return true
     }
@@ -364,8 +386,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         case .started(let mode):
             toggleMenuItem.title = "Stop Recording"
             shortcuts.setEscapeActive(true)
+            updater?.setRecording(true)
             logger.info("Recording started (\(mode == .hold ? "hold" : "toggle", privacy: .public))")
         case .stopped:
+            // Counted before the recording ends, so an update can't relaunch in between.
+            updater?.beginProcessing()
             recordingEnded()
             processLastRecording()
         case .discarded:
@@ -402,12 +427,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     private func recordingEnded() {
         toggleMenuItem.title = "Start Recording"
         shortcuts.setEscapeActive(false)
+        updater?.setRecording(false)
     }
 
     // MARK: Post-recording pipeline
 
     private func processLastRecording() {
         Task { [weak self] in
+            defer { self?.updater?.endProcessing() }
             // Stopping the mic happens off the main thread; wait for it to finish.
             guard let self, let (rawSamples, sampleRate) = await self.audioCapture.finishedRecording() else {
                 print("[Pipeline] No in-memory samples available")

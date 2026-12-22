@@ -16,6 +16,8 @@ let package = Package(
     dependencies: [
         // Runs the Parakeet speech-to-text Core ML model on-device.
         .package(url: "https://github.com/FluidInference/FluidAudio.git", from: "0.17.7"),
+        // Updates the app from GitHub Releases. Only release builds turn it on.
+        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.11.0"),
     ],
     targets: [
         // Core library — pure logic, fully testable, no macOS UI dependencies
@@ -50,6 +52,7 @@ let package = Package(
             dependencies: [
                 "TalkToMyMacCore",
                 .product(name: "FluidAudio", package: "FluidAudio"),
+                .product(name: "Sparkle", package: "Sparkle"),
             ],
             path: "Sources/TalkToMyMac",
             linkerSettings: [

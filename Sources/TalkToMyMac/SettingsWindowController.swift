@@ -24,13 +24,15 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let floatingIndicator: FloatingIndicatorController
     private let dictionaryEditor: DictionaryEditor
     private let comparison: ModelComparisonWindowController
+    private let updater: AppUpdater?
 
     init(speechService: SpeechTranscriptionService, dictationModels: DictationModels,
          transcriptionRouter: TranscriptionRouter,
          formatter: FoundationModelFormatter,
          groqFormatter: GroqFormatter, openRouterFormatter: OpenRouterFormatter,
          settings: FormattingSettings, shortcuts: ShortcutManager, transcriptionStore: TranscriptionStore,
-         floatingIndicator: FloatingIndicatorController) {
+         floatingIndicator: FloatingIndicatorController, updater: AppUpdater?) {
+        self.updater = updater
         self.speechService = speechService
         self.dictationModels = dictationModels
         self.transcriptionRouter = transcriptionRouter
@@ -83,7 +85,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             groqFormatter: groqFormatter, openRouterFormatter: openRouterFormatter,
             settings: settings, shortcuts: shortcuts,
             transcriptionStore: transcriptionStore, floatingIndicator: floatingIndicator,
-            dictionaryEditor: dictionaryEditor, comparison: comparison
+            dictionaryEditor: dictionaryEditor, comparison: comparison, updater: updater
         )
         let controller = NSHostingController(rootView: root)
         controller.sizingOptions = []
@@ -130,6 +132,7 @@ private struct SettingsRootView: View {
     let floatingIndicator: FloatingIndicatorController
     let dictionaryEditor: DictionaryEditor
     let comparison: ModelComparisonWindowController
+    let updater: AppUpdater?
 
     @State private var selection: SettingsPane? = .general
 
@@ -153,7 +156,7 @@ private struct SettingsRootView: View {
         switch pane {
         case .general:
             SettingsView(speechService: speechService, settings: settings,
-                         shortcuts: shortcuts, floatingIndicator: floatingIndicator)
+                         shortcuts: shortcuts, floatingIndicator: floatingIndicator, updater: updater)
         case .audio:
             AudioSettingsView(settings: settings)
         case .dictionary:
@@ -182,6 +185,7 @@ private struct SettingsView: View {
     @Bindable var settings: FormattingSettings
     let shortcuts: ShortcutManager
     let floatingIndicator: FloatingIndicatorController
+    let updater: AppUpdater?
 
     // Both are granted out-of-process in System Settings with no notification to observe,
     // so they're polled while this tab is on screen.
@@ -192,7 +196,8 @@ private struct SettingsView: View {
     @State private var showFloatingIndicator: Bool
 
     init(speechService: SpeechTranscriptionService, settings: FormattingSettings,
-         shortcuts: ShortcutManager, floatingIndicator: FloatingIndicatorController) {
+         shortcuts: ShortcutManager, floatingIndicator: FloatingIndicatorController, updater: AppUpdater?) {
+        self.updater = updater
         self.speechService = speechService
         self.settings = settings
         self.shortcuts = shortcuts
@@ -294,6 +299,17 @@ private struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+
+            Section("Software Update") {
+                LabeledContent("Version", value: Self.version)
+                if let updater {
+                    @Bindable var updater = updater
+                    Toggle("Check for updates automatically", isOn: $updater.checksAutomatically)
+                    LabeledContent(updater.availableVersion.map { "Version \($0) is available" } ?? "") {
+                        Button(updater.availableVersion == nil ? "Check Now" : "Update…") { updater.checkForUpdates() }
+                    }
+                }
+            }
         }
         .formStyle(.grouped)
         .task {
@@ -307,6 +323,8 @@ private struct SettingsView: View {
             }
         }
     }
+
+    private static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–"
 
     private func setListening(_ listening: Bool) {
         listening ? shortcuts.suspend() : shortcuts.resume()
