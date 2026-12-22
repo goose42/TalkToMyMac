@@ -13,6 +13,9 @@ make release VERSION=1.2.3   # tests, builds and signs into build/release; uploa
 make publish VERSION=1.2.3   # asks first, then tags v1.2.3 and publishes it
 ```
 
+macOS may ask for your login password so that `generate_appcast` can use the Sparkle key. The build waits
+until you answer.
+
 Try `build/release/TalkToMyMac.app` before publishing. Every installed copy checks once a day, so
 publishing offers the update to everyone. There's no way to take an update back: release a higher version.
 
