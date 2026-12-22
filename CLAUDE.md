@@ -44,6 +44,9 @@ macOS menu-bar dictation app (Swift 6, SwiftPM, macOS 26+). Speech is transcribe
   harness's own tests
 - `make build` — build and sign `build/TalkToMyMac.app`
 - `make run` / `make install` — launch / install to `/Applications` (both run `check-deps`)
+- `make test-scripts` — test the installer and the release checks
+- `make release VERSION=1.2.3` / `make publish VERSION=1.2.3` — build a release locally / put it on
+  GitHub, which offers it to every user. Never publish without being asked. See `docs/releasing.md`
 - `make transcriber-mlx` — build the optional MLX helper; rerun after changing it or `TranscriberLoop`
 - `make setup-signing` — one-time; creates the "TalkToMyMac Dev" identity so Microphone and
   Accessibility grants survive rebuilds
