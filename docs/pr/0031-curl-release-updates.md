@@ -1,6 +1,6 @@
 # #0031 — Install with curl and update from GitHub Releases
 
-- Branch: `jv.curl-release-updates` · Merged: not yet · Commits: a44f6a0, 3ce22be, 28a6915, d11471d
+- Branch: `jv.curl-release-updates` · Merged: 2026-12-22 · Commits: a44f6a0, 3ce22be, 28a6915, d11471d
 
 ## Why
 Installing meant cloning the repo and building with Xcode. The user wanted a `curl` install, builds made on
