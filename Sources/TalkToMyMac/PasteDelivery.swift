@@ -7,7 +7,7 @@ import TalkToMyMacCore
 /// Delivers formatted text to whatever app is under the cursor by staging it on the
 /// clipboard and synthesizing ⌘V, then restoring whatever was on the clipboard before.
 ///
-/// Requires Accessibility permission (`AXIsProcessTrusted`) — without it, `CGEvent.post`
+/// Requires the `ControlPermission` (`AXIsProcessTrusted`) — without it, `CGEvent.post`
 /// is silently dropped by the system, so delivery is skipped up front instead. The
 /// transcript is never lost either way: it's already been written to `TranscriptionStore`
 /// by the time this runs.
@@ -28,7 +28,7 @@ final class PasteDelivery: OutputDelivering, @unchecked Sendable {
         var message: String {
             switch self {
             case .disabledInSettings:      return "Auto-paste is turned off in Settings."
-            case .accessibilityNotTrusted: return "Accessibility permission not granted — cannot paste."
+            case .accessibilityNotTrusted: return "\(ControlPermission.current.settingName) permission not granted — cannot paste."
             case .ourAppFrontmost:         return "TalkToMyMac is frontmost — nothing to paste into."
             case .eventCreationFailed:     return "Could not synthesize the ⌘V keystroke."
             }

@@ -173,7 +173,7 @@ final class ShortcutManager {
         }
         return fnMonitor.start()
             ? nil
-            : "Fn shortcuts need Accessibility permission (Privacy & Security → Accessibility)."
+            : "Fn shortcuts need permission in \(ControlPermission.current.settingsPath)."
     }
 
     private func registerWithCarbon(_ slot: Slot) -> String? {
@@ -212,7 +212,7 @@ final class ShortcutManager {
             return nil
         }
         if !mouseMonitor.start(toggleMouseButton) {
-            mouseButtonError = "Mouse buttons need Accessibility permission (Privacy & Security → Accessibility)."
+            mouseButtonError = "Mouse buttons need permission in \(ControlPermission.current.settingsPath)."
         }
         return mouseButtonError
     }

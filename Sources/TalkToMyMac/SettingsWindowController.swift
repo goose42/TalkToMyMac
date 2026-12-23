@@ -395,21 +395,22 @@ private struct SettingsView: View {
     @ViewBuilder
     private var accessibilityStatusView: some View {
         if accessibilityTrusted {
-            Label("Accessibility access granted", systemImage: "checkmark.circle.fill")
+            Label("Permission to paste into other apps granted", systemImage: "checkmark.circle.fill")
                 .foregroundStyle(.green)
                 .font(.caption)
         } else {
             VStack(alignment: .leading, spacing: 8) {
-                Label("Accessibility access required for auto-paste", systemImage: "xmark.circle.fill")
+                Label("Permission required for auto-paste", systemImage: "xmark.circle.fill")
                     .foregroundStyle(.red)
                     .font(.caption)
                 Button("Grant Access…") {
                     PasteDelivery.requestAccessibilityPermission()
                     PasteDelivery.openAccessibilitySettings()
                 }
-                Text("You may need to relaunch TalkToMyMac after granting access.")
+                Text(ControlPermission.current.instructions)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
