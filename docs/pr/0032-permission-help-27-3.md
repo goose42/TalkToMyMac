@@ -1,6 +1,6 @@
 # #0032 — Point to the right permission on macOS 27.3
 
-- Branch: `jv.permission-help-27-3` · Merged: not yet · Commits: 49e6280
+- Branch: `jv.permission-help-27-3` · Merged: 2026-12-22 · Commits: 49e6280
 
 ## Why
 After installing 1.1.0 on a second Mac, the user saw "Accessibility access required" but couldn't find how to
