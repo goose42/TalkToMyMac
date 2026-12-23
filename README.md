@@ -17,8 +17,8 @@ A middle or side **mouse button** can also start and stop dictation, with any US
 mouse. It's off until you set one in Settings. While set, the button no longer does its usual job
 (such as Back) in other apps.
 
-Fn shortcuts and the mouse button use an event tap, which needs the Accessibility permission (already required
-for paste). Set System Settings → Keyboard → "Press 🌐 key to" → **Do Nothing**, or tapping
+Fn shortcuts and the mouse button use an event tap, which needs the same permission as pasting (see
+[Permissions](#permissions)). Set System Settings → Keyboard → "Press 🌐 key to" → **Do Nothing**, or tapping
 Fn will also open the emoji picker / switch input source.
 
 Press **Esc** during either to discard the recording entirely (nothing is transcribed and
@@ -61,12 +61,30 @@ This installs to `/Applications` (or `~/Applications` if you can't write there) 
 
 - **Microphone** — to record audio for dictation.
 - **Speech Recognition** — used by the on-device `Speech` framework.
-- **Accessibility** — required only for auto-paste at the cursor.
+- **System & App Protection Override** (called **Accessibility** before macOS 27.3) — for auto-paste at the
+  cursor, Fn shortcuts and the mouse button.
 
 All of these are requested at launch, so you're never stopped mid-dictation. If you decline
-or need to change one later, the menu bar shows live Mic and Accessibility status, and the
-Accessibility row is clickable to re-open the right System Settings pane. **After granting
-Accessibility you generally need to relaunch the app** before synthetic keystrokes work.
+or need to change one later, Settings → General shows whether pasting is allowed, with a button that
+opens System Settings.
+
+### If text doesn't paste
+
+Each Mac has to be set up once; permissions don't carry over from another Mac.
+
+**macOS 27.3 or later**
+
+1. Open System Settings → Privacy & Security → **System & App Protection Override**. The separate
+   Accessibility setting is only for assistive apps, so TalkToMyMac doesn't appear there.
+2. If TalkToMyMac isn't listed, add it from your Applications folder.
+3. Choose **Override System Protections**, then review and allow it.
+4. Quit and reopen TalkToMyMac.
+
+macOS warns that the app will be able to control your Mac and see all your data. That's what the permission
+allows any app to do. TalkToMyMac uses it to paste, to notice its Fn and mouse shortcuts, and to read the
+text box you're dictating into.
+
+**Earlier versions:** turn on TalkToMyMac in Privacy & Security → **Accessibility**, then relaunch it.
 
 ## Installing from source
 
@@ -104,7 +122,7 @@ a requirement keyed to the certificate rather than the binary hash, so permissio
 rebuilds. Without it, `make build` falls back to ad-hoc signing and prints a warning.
 
 If you already granted permissions to an ad-hoc build, remove the stale TalkToMyMac entries
-under Privacy & Security → Accessibility and → Microphone, then relaunch and re-grant once.
+under Privacy & Security → Accessibility (System & App Protection Override from macOS 27.3) and → Microphone, then relaunch and re-grant once.
 
 ## Building
 

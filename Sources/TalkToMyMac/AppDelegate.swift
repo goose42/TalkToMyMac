@@ -257,11 +257,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         let alert = NSAlert()
         alert.messageText = "Can't Paste at Cursor"
         alert.informativeText = """
-            TalkToMyMac needs Accessibility access to paste text into other apps. \
+            TalkToMyMac needs permission to paste text into other apps. \
             Your transcript was saved and is available in Settings → Transcriptions.
 
-            Enable TalkToMyMac in System Settings → Privacy & Security → Accessibility, \
-            then relaunch the app.
+            \(ControlPermission.current.instructions)
             """
         alert.alertStyle = .warning
         alert.addButton(withTitle: "Open System Settings")
