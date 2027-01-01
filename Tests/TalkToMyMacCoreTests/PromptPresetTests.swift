@@ -89,6 +89,7 @@ final class PromptPresetTests: XCTestCase {
             (try XCTUnwrap(PromptPreset.verbatim.instructions), "c11860473bf90cc305ec9acdbfdd62ce1fbd4b7755a8016bf7ae1ba695689041"),
             (try XCTUnwrap(PromptPreset.email.instructions), "7b096fdb9496f8634ab5c38b0f3da4778216e8acc0e7af34315301550327c36c"),
             (try XCTUnwrap(PromptPreset.codeComment.instructions), "c470b745da9b037664ed67f86e41837aa4651249f23a908c8aa70ff32142eee9"),
+            (PromptLibrary.webSearch, "d930789cdf82e4b2caef0117b7842279fb72f3549b2e0accbf2a62ca15957bc9"),
             (DictionaryEntryPrompt.instructions, "efc6ae1457322ed2659fa3660d9412721c91d81a6cf86856dd9fc1bf8ded77fe"),
         ]
         for (index, (text, hash)) in pinned.enumerated() {
@@ -108,7 +109,7 @@ final class PromptPresetTests: XCTestCase {
 
     func testPromptLibraryLooksUpByFileName() {
         XCTAssertEqual(PromptLibrary.all["clean-up"], PromptLibrary.cleanUp)
-        XCTAssertEqual(PromptLibrary.all.count, 6)
+        XCTAssertEqual(PromptLibrary.all.count, 7)
     }
 
     func testPresetFileNameMatchesItsMarkdownFile() {

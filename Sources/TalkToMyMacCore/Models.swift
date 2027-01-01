@@ -26,6 +26,8 @@ public enum ToggleError: Error, Equatable {
     case recordingFailed(String)
 }
 
+public enum RecordingPurpose: Sendable { case dictation, command }
+
 /// How the current recording was started, which determines what is allowed to stop it.
 public enum RecordingMode: Equatable, Sendable {
     /// Push-to-talk: records while the shortcut is held, stops on release.
@@ -36,6 +38,7 @@ public enum RecordingMode: Equatable, Sendable {
 
 /// Input events from the keyboard shortcuts (or the menu, which behaves like `toggle`).
 public enum ShortcutEvent: Equatable, Sendable {
+    case commandPressed, commandReleased, commandInterrupted
     case holdPressed
     case holdReleased
     case togglePressed
@@ -49,6 +52,7 @@ public enum ShortcutEvent: Equatable, Sendable {
 
 /// What happened in response to a `ShortcutEvent`.
 public enum ShortcutOutcome: Equatable {
+    case becameCommand
     case started(RecordingMode)
     /// Recording stopped normally; the caller should run the transcription pipeline.
     case stopped

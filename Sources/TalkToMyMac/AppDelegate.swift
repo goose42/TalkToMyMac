@@ -380,20 +380,93 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
     // MARK: Shortcuts
 
+    private var commandTask: Task<Void, Never>?
+    private var commandVisible = false
+
+    private func displayCommand(_ state: CommandState) {
+        commandVisible = true
+        shortcuts.setEscapeActive(true)
+        floatingIndicator.showCommand(state) { [weak self] in self?.handleShortcut(.cancel) }
+    }
+
+    private func dismissCommand() {
+        commandTask?.cancel()
+        commandTask = nil
+        commandVisible = false
+        floatingIndicator.dismissCommand()
+        shortcuts.setEscapeActive(controller.state == .recording)
+    }
+
+    private func listenForCommand() {
+        previewTask?.cancel()
+        previewTask = nil
+        floatingIndicator.setPreview("")
+        floatingIndicator.moveToActiveScreen()
+        displayCommand(.listening)
+    }
+
+    private func processCommand() {
+        displayCommand(.transcribing)
+        let generator = CommandPreferences().generator(groqFormatter: groqFormatter,
+                                                        routerFormatter: openRouterFormatter)
+        commandTask = Task { [weak self] in
+            guard let self else { return }
+            defer { self.updater?.endProcessing() }
+            guard let (samples, rate) = await audioCapture.finishedRecording(),
+                  let question = await controller.transcribeQuestion(
+                    samples: samples, sampleRate: rate, dictionary: formattingSettings.dictionaryEntries) else {
+                if !Task.isCancelled { displayCommand(.failed("No question heard. Check the speech model and try again.")) }
+                return
+            }
+            guard !Task.isCancelled else { return }
+            let search = TinyFishSearchProvider(apiKey: APIKeyStore.tinyFish.load() ?? "")
+            let router = CommandRouter(defaultCommand: WebSearchCommand(search: search, generator: generator))
+            do {
+                let result = try await router.route(question).run(question) { [weak self] state in
+                    if !Task.isCancelled { self?.displayCommand(state) }
+                }
+                if !Task.isCancelled { displayCommand(.finished(result)) }
+            } catch {
+                if !Task.isCancelled {
+                    displayCommand(.failed((error as? SearchError)?.errorDescription ?? "Search failed. Try again."))
+                }
+            }
+        }
+    }
+
     private func handleShortcut(_ event: ShortcutEvent) {
+        // Only the Fn prefix of a command may convert a pending push-to-talk capture.
+        if event == .commandPressed, controller.state == .recording,
+           !(shortcuts.holdShortcut.isFunctionKeyAlone && shortcuts.commandShortcut.usesFunctionKey) {
+            return
+        }
+        if controller.state == .idle && commandVisible {
+            switch event {
+            case .cancel:
+                dismissCommand()
+                return
+            case .holdPressed, .commandPressed, .togglePressed: dismissCommand()
+            default: break
+            }
+        }
         switch controller.handle(event) {
         case .started(let mode):
             toggleMenuItem.title = "Stop Recording"
             shortcuts.setEscapeActive(true)
             updater?.setRecording(true)
-            startPreview()
+            if controller.purpose == .command { listenForCommand() }
+            else { startPreview() }
             logger.info("Recording started (\(mode == .hold ? "hold" : "toggle", privacy: .public))")
         case .stopped:
             // Counted before the recording ends, so an update can't relaunch in between.
             updater?.beginProcessing()
             recordingEnded()
-            processLastRecording()
+            if controller.purpose == .command { processCommand() }
+            else { processLastRecording() }
+        case .becameCommand:
+            listenForCommand()
         case .discarded:
+            if commandVisible { dismissCommand() }
             recordingEnded()
             audioCapture.discardLastRecording()
             logger.info("Recording discarded")

@@ -76,3 +76,9 @@ A case **passes** if it's an exact match or the judge says PASS.
 - The app skips formatting for dictations shorter than the user's minimum. The evals always format.
 - Only the on-device model. Groq and OpenRouter aren't wired in.
 - Language is treated as auto-detected (no Parakeet language override).
+
+### Web Search
+
+Run `make eval SUITE=web-search ARGS="--no-dictionary --judge"` to test the
+command prompt against fixed question and evidence inputs. This suite skips dictation cleanup,
+uses the default Apple Intelligence model and evaluates grounding and numbered citations.

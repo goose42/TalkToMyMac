@@ -60,7 +60,7 @@ final class OpenRouterFormatter: TextFormatting, @unchecked Sendable {
         let usage: TokenUsage?
     }
 
-    private func respond(model: OpenRouterModel, instructions: String,
+    func respond(model: OpenRouterModel, instructions: String,
                          input: String) async throws -> OpenRouterResponses.Output {
         guard let apiKey = keyStore.load(), !apiKey.isEmpty else { throw OpenRouterFormatterError.noAPIKey }
         let request = OpenRouterResponses.makeRequest(apiKey: apiKey, model: model,

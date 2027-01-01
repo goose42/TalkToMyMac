@@ -7,6 +7,7 @@ struct APIKeyStore: Sendable {
     private let service = "com.talktomymac.dictate"
     let account: String
 
+    static let tinyFish = APIKeyStore(account: "tinyfish")
     static let groq = APIKeyStore(account: "groq")
     static let openRouter = APIKeyStore(account: "openrouter")
 

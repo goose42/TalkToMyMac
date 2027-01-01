@@ -2,12 +2,13 @@
 
 A menu-bar dictation utility for macOS, built entirely on first-party Apple frameworks.
 
-Two ways to dictate, each with its own configurable shortcut:
+Three configurable voice shortcuts are available.
 
 | Mode | Default | How it works |
 |---|---|---|
 | **Push to talk** | Fn | Hold while speaking; release to transcribe and paste. |
 | **Toggle** | Fn+Space | Press to start, press again to stop and paste. |
+| **Web Search** | Fn+Control | Hold to ask a question. Release either key to see a sourced answer. |
 
 Pressing Space while holding Fn *latches* the push-to-talk recording into toggle mode, so
 you can start hands-on and let go. A quick tap of Fn, or Fn used with another key
@@ -21,14 +22,24 @@ Fn shortcuts and the mouse button use an event tap, which needs the same permiss
 [Permissions](#permissions)). Set System Settings → Keyboard → "Press 🌐 key to" → **Do Nothing**, or tapping
 Fn will also open the emoji picker / switch input source.
 
-Press **Esc** during either to discard the recording entirely (nothing is transcribed and
-no audio is saved). Esc is only captured while recording, so it keeps working
-normally in other apps the rest of the time.
+Press **Esc** to discard a recording, cancel a search, or dismiss the answer panel.
 
 Your speech is transcribed on-device with Apple's `SpeechAnalyzer`, cleaned up on-device by
 Apple Intelligence (`SystemLanguageModel` / Foundation Models), and pasted at the cursor.
 Unless you turn on another speech model or a remote formatter, dictation makes no network calls. The
 installed app does check GitHub for updates once a day, which you can turn off.
+
+## Command Mode
+
+In **Settings → Commands**, enter your TinyFish API key, test the connection and save it to
+the login Keychain. Hold **Fn + Control**, ask a question and release either key. Use **Copy**
+to put the answer on the clipboard. A source opens in your browser only when you click its link.
+Command recordings and answers stay out of dictation history.
+
+Search sends the transcribed question to TinyFish and may request page extracts from TinyFish.
+By default Apple Intelligence summarizes the results on your Mac. Choosing Groq or OpenRouter
+also sends your question, prompt and evidence to that provider. Configure its key in **Models**.
+Choose the command shortcut, answer model and prompt independently of dictation in **Commands**.
 
 ## Install
 

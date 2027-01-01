@@ -145,6 +145,30 @@ final class FloatingIndicatorController: NSObject {
     var toggleRecording: (() -> Void)?
     var hasLastTranscript: (() -> Bool)?
     private let panel: NSPanel
+    private lazy var commandPanel = CommandPanel()
+
+    func showCommand(_ state: CommandState, dismiss: @escaping () -> Void) {
+        let host = NSHostingView(rootView: CommandPanelView(state: state, dismiss: dismiss))
+        let size: CGSize
+        switch state {
+        case .finished:
+            size = CGSize(width: 460, height: min(480, (panel.screen?.visibleFrame.height ?? 600) - 90))
+        case .failed:
+            size = CGSize(width: 380, height: 138)
+        default:
+            size = CGSize(width: 245, height: 54)
+        }
+        host.sizingOptions = []
+        commandPanel.contentView = host
+        positionAbove(commandPanel, size: size)
+        commandPanel.orderFrontRegardless()
+    }
+
+    func dismissCommand() {
+        commandPanel.orderOut(nil)
+        commandPanel.contentView = nil
+    }
+
     private let pickerPanel: NSPanel
     private let menuPanel: NSPanel
     private let suggestionPanel: NSPanel
