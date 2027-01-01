@@ -13,8 +13,17 @@ final class ShortcutManager {
     enum Slot {
         case hold
         case toggle
+        case command
     }
 
+    private(set) var commandShortcut: GlobalShortcut
+    private(set) var commandError: String?
+    var commandsEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(commandsEnabled, forKey: "commandsEnabled")
+            if !isSuspended { registerSlot(.command) }
+        }
+    }
     private(set) var holdShortcut: GlobalShortcut
     private(set) var toggleShortcut: GlobalShortcut
     /// A second way to toggle, if the user has set one.
@@ -41,6 +50,7 @@ final class ShortcutManager {
     @ObservationIgnored private let logger = Logger(subsystem: "com.talktomymac.dictate", category: "Shortcuts")
 
     private enum HotkeyID {
+        static let command: UInt32 = 4
         static let hold: UInt32 = 1
         static let toggle: UInt32 = 2
         static let escape: UInt32 = 3
@@ -53,6 +63,8 @@ final class ShortcutManager {
     }
 
     init() {
+        commandShortcut = Self.load("commandShortcut") ?? .defaultCommand
+        commandsEnabled = UserDefaults.standard.object(forKey: "commandsEnabled") as? Bool ?? true
         holdShortcut = Self.load(Keys.hold) ?? .defaultHold
         toggleShortcut = Self.load(Keys.toggle) ?? .defaultToggle
         toggleMouseButton = (UserDefaults.standard.object(forKey: Keys.mouseButton) as? Int)
@@ -65,6 +77,7 @@ final class ShortcutManager {
     func start() {
         registerSlot(.hold)
         registerSlot(.toggle)
+        registerSlot(.command)
         registerMouseButton()
     }
 
@@ -72,6 +85,7 @@ final class ShortcutManager {
     /// since Fn shortcuts and the mouse button can't be installed until then.
     func retryFailedRegistrations() {
         guard !isSuspended else { return }
+        if commandError != nil { registerSlot(.command) }
         if holdError != nil { registerSlot(.hold) }
         if toggleError != nil { registerSlot(.toggle) }
         if mouseButtonError != nil { registerMouseButton() }
@@ -81,12 +95,13 @@ final class ShortcutManager {
     /// previous shortcut stays in place and the returned message explains why.
     @discardableResult
     func update(_ slot: Slot, to shortcut: GlobalShortcut) -> String? {
-        let other = (slot == .hold) ? toggleShortcut : holdShortcut
-        if let error = shortcut.validate(against: other, forHold: slot == .hold) {
-            return error.message
+        for other in [Slot.hold, .toggle, .command] where other != slot {
+            if let error = shortcut.validate(against: binding(other), forHold: slot == .hold) {
+                return error.message
+            }
         }
 
-        let previous = (slot == .hold) ? holdShortcut : toggleShortcut
+        let previous = binding(slot)
         setShortcut(shortcut, for: slot)
         if !isSuspended, let message = registerSlot(slot) {
             // Registration failed — put the old one back rather than leave nothing bound.
@@ -94,7 +109,7 @@ final class ShortcutManager {
             registerSlot(slot)
             return message
         }
-        save(shortcut, key: slot == .hold ? Keys.hold : Keys.toggle)
+        save(shortcut, key: slot == .command ? "commandShortcut" : slot == .hold ? Keys.hold : Keys.toggle)
         return nil
     }
 
@@ -130,6 +145,7 @@ final class ShortcutManager {
         isSuspended = false
         registerSlot(.hold)
         registerSlot(.toggle)
+        registerSlot(.command)
         registerMouseButton()
         if escapeActive { registerEscape() }
     }
@@ -137,6 +153,7 @@ final class ShortcutManager {
     /// Binds Esc (to discard) only while a recording is in progress. Registering it
     /// permanently would steal Escape from every other app on the system.
     func setEscapeActive(_ active: Bool) {
+        guard escapeActive != active else { return }
         escapeActive = active
         if active {
             if !isSuspended { registerEscape() }
@@ -149,9 +166,16 @@ final class ShortcutManager {
 
     @discardableResult
     private func registerSlot(_ slot: Slot) -> String? {
-        let shortcut = (slot == .hold) ? holdShortcut : toggleShortcut
+        if slot == .command && !commandsEnabled {
+            fnMonitor.commandShortcut = nil
+            hotkeys.unregister(id: HotkeyID.command)
+            commandError = nil
+            return nil
+        }
+        let shortcut = binding(slot)
         let message = shortcut.usesFunctionKey ? registerWithFnMonitor(slot) : registerWithCarbon(slot)
         switch slot {
+        case .command: commandError = message
         case .hold:   holdError = message
         case .toggle: toggleError = message
         }
@@ -164,6 +188,9 @@ final class ShortcutManager {
     /// Fn shortcuts go through the event tap; the slot's Carbon hotkey is removed.
     private func registerWithFnMonitor(_ slot: Slot) -> String? {
         switch slot {
+        case .command:
+            hotkeys.unregister(id: HotkeyID.command)
+            fnMonitor.commandShortcut = commandShortcut
         case .hold:
             hotkeys.unregister(id: HotkeyID.hold)
             fnMonitor.holdShortcut = holdShortcut
@@ -179,13 +206,20 @@ final class ShortcutManager {
     private func registerWithCarbon(_ slot: Slot) -> String? {
         // This slot no longer uses Fn: take it off the tap, and drop the tap if unused.
         switch slot {
+        case .command: fnMonitor.commandShortcut = nil
         case .hold:   fnMonitor.holdShortcut = nil
         case .toggle: fnMonitor.toggleShortcut = nil
         }
-        if fnMonitor.holdShortcut == nil && fnMonitor.toggleShortcut == nil { fnMonitor.stop() }
+        if fnMonitor.holdShortcut == nil && fnMonitor.toggleShortcut == nil && fnMonitor.commandShortcut == nil { fnMonitor.stop() }
 
         let status: OSStatus
         switch slot {
+        case .command:
+            status = hotkeys.register(
+                id: HotkeyID.command, shortcut: commandShortcut,
+                onPress: { [weak self] in self?.onEvent?(.commandPressed) },
+                onRelease: { [weak self] in self?.onEvent?(.commandReleased) }
+            )
         case .hold:
             status = hotkeys.register(
                 id: HotkeyID.hold,
@@ -226,8 +260,17 @@ final class ShortcutManager {
         }
     }
 
+    private func binding(_ slot: Slot) -> GlobalShortcut {
+        switch slot {
+        case .hold: holdShortcut
+        case .toggle: toggleShortcut
+        case .command: commandShortcut
+        }
+    }
+
     private func setShortcut(_ shortcut: GlobalShortcut, for slot: Slot) {
         switch slot {
+        case .command: commandShortcut = shortcut
         case .hold:   holdShortcut = shortcut
         case .toggle: toggleShortcut = shortcut
         }

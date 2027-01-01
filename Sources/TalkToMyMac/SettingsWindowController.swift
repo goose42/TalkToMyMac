@@ -163,6 +163,8 @@ private struct SettingsRootView: View {
             DictionaryView(editor: dictionaryEditor, settings: settings, transcriber: transcriptionRouter)
         case .formatting:
             FormattingView(formatter: formatter, settings: settings)
+        case .commands:
+            CommandSettingsView(shortcuts: shortcuts)
         case .models:
             ModelsView(groqFormatter: groqFormatter, openRouterFormatter: openRouterFormatter,
                        models: dictationModels, settings: settings,

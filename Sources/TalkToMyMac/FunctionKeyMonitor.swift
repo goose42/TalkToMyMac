@@ -18,6 +18,11 @@ final class FunctionKeyMonitor {
     var holdShortcut: GlobalShortcut?
     /// Fn+key toggle shortcut, if the toggle slot uses Fn.
     var toggleShortcut: GlobalShortcut?
+    var commandShortcut: GlobalShortcut? {
+        didSet { resetCommand() }
+    }
+    private var chord = CommandChord()
+    private var commandKey: Int64?
     var onEvent: ((ShortcutEvent) -> Void)?
 
     /// Shorter Fn presses count as a tap, not push-to-talk, and are discarded.
@@ -75,10 +80,17 @@ final class FunctionKeyMonitor {
     func stop() {
         if let tap { CGEvent.tapEnable(tap: tap, enable: false) }
         if let runLoopSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, .commonModes) }
+        resetCommand()
         tap = nil
         runLoopSource = nil
         fnDown = false
         swallowedKeyUps.removeAll()
+    }
+
+    private func resetCommand() {
+        if chord.interrupt() != nil || commandKey != nil { onEvent?(.commandInterrupted) }
+        commandKey = nil
+        chord = CommandChord(modifiers: commandShortcut?.modifiers ?? .control)
     }
 
     /// Returns false to consume the event so the focused app never sees it.
@@ -87,6 +99,7 @@ final class FunctionKeyMonitor {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             // The system disables a tap that's slow or when secure input starts; re-arm it.
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+            resetCommand()
             // Events were dropped while the tap was off; if Fn was let go in that gap, the
             // release never arrived and a hold recording would run on until the next press.
             if fnDown, !CGEventSource.flagsState(.combinedSessionState).contains(.maskSecondaryFn) {
@@ -97,8 +110,25 @@ final class FunctionKeyMonitor {
 
         case .flagsChanged:
             let keyCode = UInt32(event.getIntegerValueField(.keyboardEventKeycode))
-            if keyCode == GlobalShortcut.functionKeyCode {
-                handleFunctionKey(isDown: event.flags.contains(.maskSecondaryFn))
+            let isFn = keyCode == GlobalShortcut.functionKeyCode
+            let down = isFn ? event.flags.contains(.maskSecondaryFn) : fnDown
+            if commandShortcut?.keyCode == GlobalShortcut.functionKeyCode {
+                var flags = Self.carbonModifiers(of: event.flags)
+                if down { flags.insert(.function) }
+                if let change = chord.update(flags, at: ProcessInfo.processInfo.systemUptime) {
+                    if change == .commandPressed {
+                        fnDown = true
+                        fnUsedAsModifier = true
+                    }
+                    onEvent?(change)
+                }
+            }
+            if isFn {
+                if !down && commandKey != nil {
+                    commandKey = nil
+                    onEvent?(.commandReleased)
+                }
+                handleFunctionKey(isDown: down)
             }
             // Never consume modifier changes — other apps must keep seeing correct state.
             return true
@@ -108,6 +138,10 @@ final class FunctionKeyMonitor {
 
         case .keyUp:
             let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+            if commandKey == keyCode {
+                commandKey = nil
+                onEvent?(.commandReleased)
+            }
             if swallowedKeyUps.remove(keyCode) != nil { return false }
             return true
 
@@ -140,6 +174,23 @@ final class FunctionKeyMonitor {
         guard fnDown else { return true }
 
         let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+        if let interrupted = chord.interrupt() {
+            onEvent?(interrupted)
+            if UInt32(keyCode) == GlobalShortcut.escapeKeyCode {
+                swallowedKeyUps.insert(keyCode)
+                return false
+            }
+        }
+        if let command = commandShortcut, command.keyCode == UInt32(keyCode),
+           Self.carbonModifiers(of: event.flags) == command.modifiers.carbonOnly {
+            swallowedKeyUps.insert(keyCode)
+            fnUsedAsModifier = true
+            if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
+                commandKey = keyCode
+                onEvent?(.commandPressed)
+            }
+            return false
+        }
         if let toggle = toggleShortcut, toggle.modifiers.contains(.function),
            UInt32(keyCode) == toggle.keyCode,
            Self.carbonModifiers(of: event.flags) == toggle.modifiers.carbonOnly {

@@ -50,10 +50,10 @@ public struct GlobalShortcut: Codable, Equatable, Hashable, Sendable {
     public static let functionKeyCode: UInt32 = 63 // kVK_Function (Fn/🌐)
 
     /// Fn pressed and released on its own — a modifier-only shortcut.
-    public var isFunctionKeyAlone: Bool { keyCode == Self.functionKeyCode }
+    public var isFunctionKeyAlone: Bool { keyCode == Self.functionKeyCode && modifiers.isEmpty }
 
     /// True if this needs the event-tap backend rather than a Carbon hotkey.
-    public var usesFunctionKey: Bool { isFunctionKeyAlone || modifiers.contains(.function) }
+    public var usesFunctionKey: Bool { keyCode == Self.functionKeyCode || modifiers.contains(.function) }
 
     /// Keys whose events carry the Fn flag on their own (arrows, F-keys, Home/End, …),
     /// so the flag alone can't be taken to mean Fn was physically held.
@@ -107,6 +107,10 @@ public struct GlobalShortcut: Codable, Equatable, Hashable, Sendable {
     }
 
     // MARK: Defaults
+
+    public static let defaultCommand = GlobalShortcut(
+        keyCode: functionKeyCode, modifiers: [.control], keyLabel: "Fn"
+    )
 
     /// Hold Fn to talk.
     public static let defaultHold = GlobalShortcut(

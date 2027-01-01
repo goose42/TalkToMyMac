@@ -4,6 +4,7 @@ public enum SettingsPane: String, CaseIterable, Identifiable, Sendable {
     case audio
     case dictionary
     case formatting
+    case commands
     case models
     case transcriptions
     case instrumentation
@@ -17,6 +18,7 @@ public enum SettingsPane: String, CaseIterable, Identifiable, Sendable {
         case .audio:           return "Audio"
         case .dictionary:      return "Dictionary"
         case .formatting:      return "Formatting"
+        case .commands:        return "Commands"
         case .models:          return "Models"
         case .transcriptions:  return "Transcriptions"
         case .instrumentation: return "Instrumentation"
@@ -31,6 +33,7 @@ public enum SettingsPane: String, CaseIterable, Identifiable, Sendable {
         case .audio:           return "speaker.wave.2"
         case .dictionary:      return "character.book.closed"
         case .formatting:      return "wand.and.stars"
+        case .commands:        return "command"
         case .models:          return "cpu"
         case .transcriptions:  return "text.bubble"
         case .instrumentation: return "gauge.with.dots.needle.bottom.50percent"

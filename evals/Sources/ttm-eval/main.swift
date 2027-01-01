@@ -26,6 +26,7 @@ do {
 // MARK: Inputs
 
 let suite = EvalCase.suiteName(forPath: options.casesPath)
+let webSearch = suite == "web-search"
 let cases: [EvalCase]
 let prompt: ResolvedPrompt
 let dictionary: ResolvedDictionary
@@ -50,7 +51,7 @@ do {
 guard !cases.isEmpty else { fail("no cases to run") }
 
 // The same model and guardrails as the app's FoundationModelFormatter.
-let model = SystemLanguageModel(useCase: .general, guardrails: .permissiveContentTransformations)
+let model = webSearch ? SystemLanguageModel.default : SystemLanguageModel(useCase: .general, guardrails: .permissiveContentTransformations)
 guard case .available = model.availability else {
     fail("the on-device model isn't available: \(model.availability)", code: 2)
 }
@@ -58,7 +59,7 @@ guard case .available = model.availability else {
 print("suite:      \(suite) (\(cases.count) cases × \(options.runs) runs)")
 print("prompt:     \(prompt.source)")
 print("dictionary: \(dictionary.source) (\(dictionary.entries.count) entries)")
-print("cleanup:    \(options.cleanup ? "on" : "off")\(options.judge ? " · judge on" : "")")
+print("cleanup:    \(!webSearch && options.cleanup ? "on" : "off")\(options.judge ? " · judge on" : "")")
 print("")
 
 // MARK: Model calls
@@ -82,20 +83,21 @@ func respond(_ session: LanguageModelSession, to text: String, options: Generati
     }
 }
 
-let formattingOptions = GenerationOptions(temperature: FormattingInstructions.temperature,
+let formattingOptions = webSearch ? GenerationOptions(temperature: WebSearchCommand.temperature, maximumResponseTokens: WebSearchCommand.maximumResponseTokens)
+                                  : GenerationOptions(temperature: FormattingInstructions.temperature,
                                           maximumResponseTokens: FormattingInstructions.maximumResponseTokens)
 
 var results: [CaseResult] = []
 for case_ in cases {
     // Cleaned text is what the app hands the formatter; nil means cleanup changed nothing.
-    let formatterInput = DeterministicCleanup.clean(case_.input, dictionary: dictionary.entries,
+    let formatterInput = webSearch ? case_.input : DeterministicCleanup.clean(case_.input, dictionary: dictionary.entries,
                                                     fullCleanup: options.cleanup && case_.runsCleanup,
                                                     language: nil) ?? case_.input
     for run in 1...options.runs {
         let start = ContinuousClock.now
         // A fresh session per case, as the app uses one per dictation.
         let session = LanguageModelSession(model: model, instructions: prompt.text)
-        let reply = await respond(session, to: FormattingInstructions.userPrompt(transcript: formatterInput),
+        let reply = await respond(session, to: webSearch ? formatterInput : FormattingInstructions.userPrompt(transcript: formatterInput),
                                   options: formattingOptions)
         let elapsed = ContinuousClock.now - start
         let actual = try? reply.get().trimmingCharacters(in: .whitespacesAndNewlines)
@@ -103,7 +105,7 @@ for case_ in cases {
 
         var judge: JudgeVerdict?
         if options.judge, let actual, Score(expected: case_.expected, actual: actual).exactMatch == false {
-            let judgeSession = LanguageModelSession(model: model, instructions: JudgePrompt.instructions)
+            let judgeSession = LanguageModelSession(model: model, instructions: webSearch ? JudgePrompt.searchInstructions : JudgePrompt.instructions)
             let verdict = await respond(judgeSession,
                                         to: JudgePrompt.prompt(input: case_.input, expected: case_.expected, actual: actual),
                                         options: GenerationOptions(temperature: 0))
@@ -125,7 +127,7 @@ print("\n")
 // MARK: Report
 
 let report = EvalReport(suite: suite, prompt: prompt.source, dictionary: dictionary.source,
-                        cleanup: options.cleanup, judge: options.judge, date: Date(), results: results)
+                        cleanup: !webSearch && options.cleanup, judge: options.judge, date: Date(), results: results)
 print(Report.table(results))
 print("")
 print(Report.summaryLine(report.summary))

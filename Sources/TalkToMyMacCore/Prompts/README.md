@@ -14,6 +14,7 @@ that aren't meant for the model.
 | `email.md` | `PromptPreset.email` |
 | `code-comment.md` | `PromptPreset.codeComment` |
 | `dictionary-entry.md` | `DictionaryEntryPrompt.instructions` |
+| `web-search.md` | Web Search command |
 
 `PromptPresetTests.testCompiledPromptsMatchPinnedText` pins each prompt's SHA-256. A user's
 saved prompt counts as "edited" whenever it differs from the built-in text, so changing a prompt

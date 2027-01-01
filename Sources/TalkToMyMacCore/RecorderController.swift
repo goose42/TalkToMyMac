@@ -13,6 +13,8 @@ public class RecorderController: @unchecked Sendable {
     /// How the in-progress recording was started; `nil` when idle.
     public private(set) var activeMode: RecordingMode?
 
+    public private(set) var purpose: RecordingPurpose = .dictation
+
     private let recorder: AudioRecording
     private let permissionChecker: PermissionChecking
     private let indicator: RecordingIndicator
@@ -71,7 +73,20 @@ public class RecorderController: @unchecked Sendable {
     /// recording *latches* it into toggle mode instead of stopping it — which is also what
     /// makes Fn (hold) + Fn+Space (toggle) work, since Fn+Space begins with a hold press.
     public func handle(_ event: ShortcutEvent) -> ShortcutOutcome {
+        if state == .recording, purpose == .command {
+            switch event {
+            case .commandReleased: return outcome(of: stop(), onSuccess: .stopped)
+            case .cancel, .commandInterrupted: return outcome(of: stop(), onSuccess: .discarded)
+            default: return .ignored
+            }
+        }
         switch (event, state) {
+        case (.commandPressed, .idle):
+            return outcome(of: start(mode: .hold, purpose: .command), onSuccess: .started(.hold))
+        case (.commandPressed, .recording) where activeMode == .hold:
+            purpose = .command
+            formatter?.endWarming()
+            return .becameCommand
         case (.holdPressed, .idle):
             return outcome(of: start(mode: .hold), onSuccess: .started(.hold))
         case (.togglePressed, .idle):
@@ -104,7 +119,7 @@ public class RecorderController: @unchecked Sendable {
         }
     }
 
-    private func start(mode: RecordingMode) -> Result<Void, ToggleError> {
+    private func start(mode: RecordingMode, purpose: RecordingPurpose = .dictation) -> Result<Void, ToggleError> {
         switch permissionChecker.micPermission() {
         case .authorized:
             break
@@ -122,7 +137,8 @@ public class RecorderController: @unchecked Sendable {
         }
 
         systemAudio?.muteForRecording()
-        formatter?.beginWarming()
+        self.purpose = purpose
+        if purpose == .dictation { formatter?.beginWarming() }
         indicator.setRecording(true)
         state = .recording
         activeMode = mode
@@ -141,6 +157,16 @@ public class RecorderController: @unchecked Sendable {
         state = .idle
         activeMode = nil
         return .success(())
+    }
+
+    /// A question never goes through review, formatting, delivery or the archive.
+    public func transcribeQuestion(samples: [Float], sampleRate: Double, dictionary: [DictionaryEntry] = []) async -> String? {
+        guard let transcriber, transcriber.isReady, !Task.isCancelled else { return nil }
+        let audio = denoiser?.denoise(samples: samples, sampleRate: sampleRate) ?? samples
+        guard let result = await transcriber.transcribe(samples: audio, sampleRate: sampleRate) else { return nil }
+        let question = DeterministicCleanup.applyDictionary(result.text, dictionary: dictionary)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return question.isEmpty ? nil : question
     }
 
     /// Process recorded audio through the pipeline: denoise → transcribe → clean → review → format → fit → deliver

@@ -60,7 +60,7 @@ final class GroqFormatter: TextFormatting, @unchecked Sendable {
         let usage: TokenUsage?
     }
 
-    private func respond(model: GroqModel, instructions: String, input: String) async throws -> GroqResponses.Output {
+    func respond(model: GroqModel, instructions: String, input: String) async throws -> GroqResponses.Output {
         guard let apiKey = keyStore.load(), !apiKey.isEmpty else { throw GroqFormatterError.noAPIKey }
         let request = GroqResponses.makeRequest(apiKey: apiKey, model: model,
                                                 instructions: instructions, input: input)

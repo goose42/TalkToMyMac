@@ -9,13 +9,19 @@ import Synchronization
 /// it to wind down.
 public func withDeadline<T: Sendable>(_ timeout: Duration,
                                       operation: @escaping @Sendable () async -> T) async -> T? {
+    guard !Task.isCancelled else { return nil }
     let finish = Once<T?>()
     let work = Task { finish(await operation()) }
     let timer = Task {
         try? await Task.sleep(for: timeout)
         finish(nil)
     }
-    let result = await finish.value
+    let result = await withTaskCancellationHandler {
+        await finish.value
+    } onCancel: {
+        finish(nil)
+        work.cancel()
+    }
     work.cancel()
     timer.cancel()
     return result

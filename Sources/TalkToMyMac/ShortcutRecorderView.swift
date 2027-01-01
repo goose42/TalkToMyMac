@@ -17,6 +17,8 @@ struct ShortcutRecorderView: View {
     /// Applies the captured shortcut; returns an error message if it was rejected.
     let onCapture: (GlobalShortcut) -> String?
 
+    var allowsCommandChord = false
+    @State private var chordModifiers: GlobalShortcut.Modifiers = []
     @State private var isListening = false
     @State private var monitor: Any?
     @State private var captureError: String?
@@ -53,6 +55,7 @@ struct ShortcutRecorderView: View {
 
     private func startListening() {
         captureError = nil
+        chordModifiers = []
         isListening = true
         onListeningChanged(true)
         fnHeld = false
@@ -77,7 +80,18 @@ struct ShortcutRecorderView: View {
 
     /// Fn pressed and released with no other key in between records "Fn" on its own.
     private func handleFlagsChanged(_ event: NSEvent) {
-        guard UInt32(event.keyCode) == GlobalShortcut.functionKeyCode else { return }
+        let isFn = UInt32(event.keyCode) == GlobalShortcut.functionKeyCode
+        if allowsCommandChord && (fnHeld || isFn) {
+            let modifiers = Self.carbonModifiers(from: event.modifierFlags)
+            if !chordModifiers.isEmpty && (!modifiers.isSuperset(of: chordModifiers) || !event.modifierFlags.contains(.function)) {
+                stopListening()
+                captureError = onCapture(GlobalShortcut(keyCode: GlobalShortcut.functionKeyCode,
+                                                        modifiers: chordModifiers, keyLabel: "Fn"))
+                return
+            }
+            chordModifiers = modifiers
+        }
+        guard isFn else { return }
         if event.modifierFlags.contains(.function) {
             fnHeld = true
             keyPressedDuringFn = false
