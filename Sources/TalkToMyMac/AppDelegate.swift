@@ -32,6 +32,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     private let parakeetService = ParakeetTranscriptionService()
     private let helperService = HelperTranscriptionService()
     private let formattingSettings = FormattingSettings()
+    private lazy var transcriptionRouter = TranscriptionRouter(
+        settings: formattingSettings, apple: speechService, parakeet: parakeetService, hosted: helperService)
     private lazy var dictationModels = DictationModels(
         library: ComparisonModelLibrary(), settings: formattingSettings, parakeet: parakeetService, hosted: helperService)
     private var formatter: FoundationModelFormatter!
@@ -90,8 +92,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             }
         }
 
-        let transcriptionRouter = TranscriptionRouter(settings: formattingSettings, apple: speechService,
-                                                      parakeet: parakeetService, hosted: helperService)
         updater = AppUpdater()
         settingsController = SettingsWindowController(
             speechService: speechService,
@@ -386,6 +386,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             toggleMenuItem.title = "Stop Recording"
             shortcuts.setEscapeActive(true)
             updater?.setRecording(true)
+            startPreview()
             logger.info("Recording started (\(mode == .hold ? "hold" : "toggle", privacy: .public))")
         case .stopped:
             // Counted before the recording ends, so an update can't relaunch in between.
@@ -423,7 +424,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         }
     }
 
+    private var previewTask: Task<Void, Never>?
+
+    private var previewEnabled: Bool {
+        formattingSettings.dictationPreview && floatingIndicator.isVisible
+    }
+
+    private func startPreview() {
+        guard previewEnabled else { return }
+        previewTask = Task { [weak self] in
+            guard let self else { return }
+            // Wait for the asynchronous mic start to reset the previous sample buffer.
+            await audioQueue.drain()
+            var transcript = PreviewTranscript()
+            var hasWords = false
+            while !Task.isCancelled && audioCapture.isRecording {
+                guard previewEnabled else {
+                    floatingIndicator.setPreview("")
+                    return
+                }
+                if transcriptionRouter.isReady, let clip = audioCapture.previewAudio() {
+                    let result = await transcriptionRouter.transcribe(
+                        samples: clip.samples, sampleRate: clip.sampleRate)
+                    // A stop, discard or new recording can occur during recognition.
+                    guard !Task.isCancelled else { return }
+                    let text = result?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    let preview = transcript.update(text, complete: clip.complete)
+                    if !preview.isEmpty && previewEnabled {
+                        hasWords = true
+                        floatingIndicator.setPreview(preview, mode: formattingSettings.dictationPreviewMode)
+                    }
+                }
+                try? await Task.sleep(for: .milliseconds(hasWords ? 200 : 40))
+            }
+        }
+    }
+
     private func recordingEnded() {
+        previewTask?.cancel()
+        previewTask = nil
+        floatingIndicator.setPreview("")
         toggleMenuItem.title = "Start Recording"
         shortcuts.setEscapeActive(false)
         updater?.setRecording(false)

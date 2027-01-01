@@ -22,7 +22,13 @@ final class FloatingIndicatorModel {
 
     static let barCount = 24
 
-    var phase: Phase = .idle
+    var phase: Phase = .idle {
+        didSet {
+            if phase != .recording { previewLayout = DictationPreviewLayout() }
+        }
+    }
+    var previewLayout = DictationPreviewLayout()
+    var previewText = ""
     /// Most recent input levels (0…1), oldest first — one per waveform bar.
     private(set) var levels = [Float](repeating: 0, count: barCount)
 
@@ -83,6 +89,7 @@ final class FloatingIndicatorModel {
 
     /// Size of the visible capsule right now. Also the draggable area.
     var capsuleSize: CGSize {
+        if phase == .recording, !previewText.isEmpty { return previewLayout.size }
         guard phase == .idle else { return phase.capsuleSize }
         if notice != nil { return Self.noticeSize }
         return review != nil ? CGSize(width: 28, height: 20) : phase.capsuleSize
@@ -155,8 +162,8 @@ final class FloatingIndicatorController: NSObject {
     /// Set while we move the panel ourselves, so only user drags get saved as a position.
     private var isPlacingProgrammatically = false
 
-    /// Big enough for the largest capsule (a notice) plus its shadow; the rest is click-through.
-    private static let panelSize = NSSize(width: 320, height: 84)
+    /// Initial room for the preview plus its shadow; the rest is click-through.
+    private static let panelSize = NSSize(width: 376, height: 98)
     /// Gap between the capsule and the bottom of the panel (room for its shadow).
     fileprivate static let capsuleBottomPadding: CGFloat = 6
     /// Gap between the indicator and the Dock (or screen edge, if the Dock is hidden).
@@ -182,11 +189,11 @@ final class FloatingIndicatorController: NSObject {
     private var savedOrigin: NSPoint? {
         get {
             UserDefaults.standard.string(forKey: Self.anchorKey).map(NSPointFromString)
-                .map { NSPoint(x: $0.x - Self.panelSize.width / 2, y: $0.y) }
+                .map { NSPoint(x: $0.x - panel.frame.width / 2, y: $0.y) }
         }
         set {
             if let newValue {
-                let anchor = NSPoint(x: newValue.x + Self.panelSize.width / 2, y: newValue.y)
+                let anchor = NSPoint(x: newValue.x + panel.frame.width / 2, y: newValue.y)
                 UserDefaults.standard.set(NSStringFromPoint(anchor), forKey: Self.anchorKey)
             } else {
                 UserDefaults.standard.removeObject(forKey: Self.anchorKey)
@@ -233,7 +240,7 @@ final class FloatingIndicatorController: NSObject {
         suggestionPanel.collectionBehavior = panel.collectionBehavior
 
         let host = NSHostingView(rootView: FloatingIndicatorView(model: model))
-        // The panel's size is fixed; don't let SwiftUI resize it as the capsule animates.
+        // Only the controller resizes the panel, preserving its bottom centre.
         host.sizingOptions = []
         host.frame = NSRect(origin: .zero, size: Self.panelSize)
         panel.contentView = host
@@ -283,9 +290,37 @@ final class FloatingIndicatorController: NSObject {
         let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main ?? NSScreen.screens.first
         guard let visible = screen?.visibleFrame else { return }
         place(at: NSPoint(
-            x: visible.midX - Self.panelSize.width / 2,
+            x: visible.midX - panel.frame.width / 2,
             y: visible.minY + Self.bottomMargin
         ))
+    }
+
+    /// Keep the bottom centre stable as the content and its transparent host grow.
+    func setPreview(_ text: String, mode: DictationPreviewMode = .latestSentence) {
+        let frame = panel.frame
+        var layout = model.previewLayout
+        if text.isEmpty || !mode.expands {
+            layout = DictationPreviewLayout()
+        } else if let visible = panel.screen?.visibleFrame {
+            let side = min(frame.midX - visible.minX, visible.maxX - frame.midX)
+            let limit = CGSize(width: floor(2 * (side - 8)), height: floor(visible.maxY - frame.minY - 14))
+            layout.fit(limit: limit) { width in
+                let label = PreviewLabel(text: text).fixedSize(horizontal: false, vertical: true)
+                    .frame(width: width)
+                return NSHostingView(rootView: label).fittingSize.height
+            }
+        }
+        let size = CGSize(width: max(Self.panelSize.width, layout.size.width + 40),
+                          height: max(Self.panelSize.height, layout.size.height + 16))
+        if size != frame.size {
+            let origin = NSPoint(x: frame.midX - size.width / 2, y: frame.minY)
+            isPlacingProgrammatically = true
+            panel.setFrame(NSRect(origin: origin, size: size), display: true)
+            isPlacingProgrammatically = false
+        }
+        model.previewLayout = layout
+        model.previewText = mode.text(from: text)
+        updateClickThrough()
     }
 
     /// Shows `notice` in place of the dot until it expires or is clicked away, replacing any
@@ -345,7 +380,7 @@ final class FloatingIndicatorController: NSObject {
     /// Uses the dragged-to position if it's still on a connected screen; otherwise falls
     /// back to the default spot (e.g. the display it was on has been unplugged).
     private func restorePosition() {
-        if let origin = savedOrigin, Self.isOnAnyScreen(origin) {
+        if let origin = savedOrigin, isOnAnyScreen(origin) {
             place(at: origin)
         } else {
             savedOrigin = nil
@@ -360,10 +395,10 @@ final class FloatingIndicatorController: NSObject {
     }
 
     /// Whether the resting dot would be visible on some screen with the panel at `origin`.
-    private static func isOnAnyScreen(_ origin: NSPoint) -> Bool {
+    private func isOnAnyScreen(_ origin: NSPoint) -> Bool {
         let dotCentre = NSPoint(
-            x: origin.x + panelSize.width / 2,
-            y: origin.y + capsuleBottomPadding + FloatingIndicatorModel.Phase.idle.capsuleSize.height / 2
+            x: origin.x + panel.frame.width / 2,
+            y: origin.y + Self.capsuleBottomPadding + FloatingIndicatorModel.Phase.idle.capsuleSize.height / 2
         )
         return NSScreen.screens.contains { $0.frame.contains(dotCentre) }
     }
@@ -616,6 +651,17 @@ final class FloatingIndicatorController: NSObject {
 
 // MARK: - Views
 
+private struct PreviewLabel: View {
+    let text: String
+
+    var body: some View {
+        Text(verbatim: text)
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(.white)
+            .multilineTextAlignment(.center)
+    }
+}
+
 private struct FloatingIndicatorView: View {
     let model: FloatingIndicatorModel
 
@@ -633,11 +679,22 @@ private struct FloatingIndicatorView: View {
                         .transition(.opacity)
                 }
             case .recording:
-                HStack(spacing: 8) {
-                    Circle()
-                        .fill(.red)
-                        .frame(width: 8, height: 8)
-                    WaveformBars(levels: model.levels)
+                VStack(spacing: 4) {
+                    if !model.previewText.isEmpty {
+                        PreviewLabel(text: model.previewText)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(height: model.previewLayout.textHeight, alignment: .bottom)
+                            .clipped()
+                            .padding(.horizontal, 12)
+                    }
+                    HStack(spacing: 8) {
+                        Circle()
+                            .fill(.red)
+                            .frame(width: 8, height: 8)
+                        WaveformBars(levels: model.levels)
+                            // Reserve the tallest bar so volume never shifts the text.
+                            .frame(height: 22)
+                    }
                 }
                 .transition(.opacity)
             case .processing:

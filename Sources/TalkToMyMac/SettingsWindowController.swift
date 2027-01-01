@@ -254,11 +254,22 @@ private struct SettingsView: View {
                     .onChange(of: showFloatingIndicator) { _, visible in
                         floatingIndicator.isVisible = visible
                     }
+                Toggle("Preview dictated text", isOn: $settings.dictationPreview)
+                    .disabled(!showFloatingIndicator)
+                if settings.dictationPreview {
+                    Picker("Preview content", selection: $settings.dictationPreviewMode) {
+                        Text("Latest sentence (fixed size)").tag(DictationPreviewMode.latestSentence)
+                        Text("Entire dictation (expands)").tag(DictationPreviewMode.entireDictation)
+                    }
+                    .disabled(!showFloatingIndicator)
+                }
             } header: {
                 Text("Recording Indicator")
             } footer: {
                 Text("A small dot that stays above all windows and expands into a live waveform "
-                     + "while recording. Drag it to move it anywhere on screen.")
+                     + "while recording. Drag it to move it anywhere on screen. "
+                     + "Previews use your dictation model to show "
+                     + "early results and update about every two seconds. The final text may differ.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
