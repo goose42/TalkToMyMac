@@ -146,6 +146,10 @@ final class AudioCapture: AudioRecording, @unchecked Sendable {
         return sink.finished()
     }
 
+    func previewAudio() -> (samples: [Float], sampleRate: Double, complete: Bool)? {
+        sink.previewAudio()
+    }
+
     private let startRequestedAt = Mutex<Double>(0)
 
     private func startCapture() throws {
@@ -203,6 +207,7 @@ final class AudioCapture: AudioRecording, @unchecked Sendable {
         private struct State {
             var samples: [Float] = []
             var sampleRate: Double = 0
+            var preview = DictationPreview()
             var finished: [Float]?
             var onLevels: (@Sendable ([Float]) -> Void)?
             var meterRange = MeterRange.standard
@@ -211,6 +216,14 @@ final class AudioCapture: AudioRecording, @unchecked Sendable {
 
         func reset(onLevels: (@Sendable ([Float]) -> Void)?, meterRange: MeterRange) {
             state.withLock { $0 = State(onLevels: onLevels, meterRange: meterRange) }
+        }
+
+        func previewAudio() -> (samples: [Float], sampleRate: Double, complete: Bool)? {
+            state.withLock { state in
+                guard let range = state.preview.nextRange(count: state.samples.count,
+                                                          sampleRate: state.sampleRate) else { return nil }
+                return (Array(state.samples[range]), state.sampleRate, state.preview.complete)
+            }
         }
 
         func seal() {
@@ -237,12 +250,18 @@ final class AudioCapture: AudioRecording, @unchecked Sendable {
             }
             guard status == kCMBlockBufferNoErr, !samples.isEmpty else { return }
             let chunk = max(Int(asbd.mSampleRate / 30), 1)
-            let (onLevels, meterRange) = state.withLock { state in
+            let (onLevels, meterRange, offset) = state.withLock { state in
                 state.sampleRate = asbd.mSampleRate
                 state.samples.append(contentsOf: samples)
-                return (state.onLevels, state.meterRange)
+                let offset = state.preview.hasSound ? nil : state.samples.count - samples.count
+                return (state.onLevels, state.meterRange, offset)
             }
-            onLevels?(meterRange.levels(of: samples, chunkSize: chunk))
+            guard let onLevels else { return }
+            let levels = meterRange.levels(of: samples, chunkSize: chunk)
+            if let offset, let first = levels.firstIndex(where: { $0 > 0 }) {
+                state.withLock { $0.preview.noteSound(at: offset + first * chunk, sampleRate: asbd.mSampleRate) }
+            }
+            onLevels(levels)
         }
     }
 }
